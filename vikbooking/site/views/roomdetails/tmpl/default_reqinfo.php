@@ -54,9 +54,9 @@ if ((bool) VikBooking::getRoomParam('reqinfo', $this->room['params'])) {
 			if ($this->terms_fields) {
 				foreach ($this->terms_fields as $k => $terms_field) {
 					if (!empty($terms_field['poplink'])) {
-						$fname = "<a href=\"" . $terms_field['poplink'] . "\" id=\"vbof{$k}\" rel=\"{handler: 'iframe', size: {x: 750, y: 600}}\" target=\"_blank\" class=\"vbomodalframe\">" . JText::translate($terms_field['name']) . "</a>";
+						$fname = "<a href=\"" . JHtml::fetch('esc_url', $terms_field['poplink']) . "\" id=\"vbof{$k}\" rel=\"{handler: 'iframe', size: {x: 750, y: 600}}\" target=\"_blank\" class=\"vbomodalframe\">" . JHtml::fetch('esc_html', JText::translate($terms_field['name'])) . "</a>";
 					} else {
-						$fname = "<label id=\"vbof{$k}\" for=\"vbof-inp{$k}\" style=\"display: inline-block;\">" . JText::translate($terms_field['name']) . "</label>";
+						$fname = "<label id=\"vbof{$k}\" for=\"vbof-inp{$k}\" style=\"display: inline-block;\">" . JHtml::fetch('esc_html', JText::translate($terms_field['name'])) . "</label>";
 					}
 					?>
 					<div class="vbdialog-reqinfo-formentry vbdialog-reqinfo-formentry-ckbox">
@@ -85,6 +85,7 @@ if ((bool) VikBooking::getRoomParam('reqinfo', $this->room['params'])) {
 					<button type="submit" class="btn vbo-pref-color-btn"><?php echo JText::translate('VBOROOMREQINFOSEND'); ?></button>
 				</div>
 			</div>
+			<?php echo JHtml::fetch('form.token'); ?>
 		</form>
 	</div>
 </div>

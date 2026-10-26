@@ -223,7 +223,7 @@ final class VBOBookingSubunitMatrix
                 // wrap the fitting moveset into a registry
                 $movesetRegistry = (new VBOBookingSubunitMoveset($moveset, $this->registry))
                     ->setIterationNumber($comboCount + 1)
-                    ->setTotalMoves($totalMoves)
+                    ->setTotalMoves(is_float($totalMoves) ? PHP_INT_MAX : $totalMoves)
                     ->setSolutionsCount($this->fittingSolutionsCount)
                     ->setVerboseRelocation($this->relocationFits($moveset, $totalUnits, $verbose = true));
 

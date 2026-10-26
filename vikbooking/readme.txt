@@ -3,7 +3,7 @@ Contributors: e4jvikwp
 Tags: hotel booking, booking engine, channel manager, hotel, reservations
 Requires at least: 4.7
 Tested up to: 7.1
-Stable tag: 1.8.18
+Stable tag: 1.8.19
 Requires PHP: 7.4.0
 License: GPLv2 or later
 License URI: https://www.gnu.org/licenses/gpl-2.0.html
@@ -131,6 +131,15 @@ Vik Booking is the Booking Engine and PMS plugin, it can work alone on any exist
 
 == Changelog ==
 
+= 1.8.19 =
+*Release date - 26 October 2026*
+
+* Automatic sub-unit relocation cap applied to large integer numbers for combinations count.
+* DAC device unlock instructions included for booking passcode return value.
+* Improved seasonal rates pre-loading for the page "Rates Overview".
+* Updated charset and collation to utf8mb4 for some database tables to support emojis.
+* XSS prevention with custom fields management functions.
+
 = 1.8.18 =
 *Release date - 21 October 2026*
 
@@ -195,18 +204,6 @@ Vik Booking is the Booking Engine and PMS plugin, it can work alone on any exist
 * Door Access Control passcodes available in front-end booking details page.
 * Improved room-level minimum advance booking notice (empty notice allowed).
 * Fixed URL routing issue for meta-search landing pages.
-
-= 1.8.11 =
-*Release date - 03 June 2026*
-
-* Fixed "arbitrary file deletion" vulnerability through Chatbot (AI or administrator reply to first message was required to use the exploit).
-* Booking color tags improvements to support any future OTA payout notification.
-* Unified AJAX response parsing for guest messaging controllers.
-* Styling improvements for compatibility with WordPress >= 7.0.
-* Content translations applied to front-end Quote Details page.
-* Quote URI routing improvements.
-* Various booking and registry libraries updates.
-* First payment detection improvements for OTA reservations.
 
 = Earlier versions =
 

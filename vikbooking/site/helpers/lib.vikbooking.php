@@ -1884,6 +1884,49 @@ class VikBooking
 	}
 
 	/**
+	 * Tells whether self-checkin is enabled. E4jConnect AI service required.
+	 * 
+	 * @return 	bool
+	 * 
+	 * @since 	1.19.0 (J) - 1.9.0 (WP)
+	 */
+	public static function selfcheckinEnabled()
+	{
+		if (!VBOFactory::getConfig()->getBool('selfcheckinenabled', false)) {
+			return false;
+		}
+
+		return class_exists('VikChannelManager') && defined('VikChannelManagerConfig::AI') && VikChannelManager::getChannel(VikChannelManagerConfig::AI);
+	}
+
+	/**
+	 * Returns the configured verification method enum for Self Check-In.
+	 * 
+	 * @return 	string
+	 * 
+	 * @since 	1.19.0 (J) - 1.9.0 (WP)
+	 */
+	public static function selfcheckinVerificationMethod()
+	{
+		return VBOFactory::getConfig()->getString('selfcheckin_verification_method', 'manual') ?: 'manual';
+	}
+
+	/**
+	 * Returns the configured GPS verification value for Self Check-In.
+	 * -1 = Optional
+	 *  0 = Disabled
+	 * 1+ = Maximum distance (tolerance) in meteres
+	 * 
+	 * @return 	int
+	 * 
+	 * @since 	1.19.0 (J) - 1.9.0 (WP)
+	 */
+	public static function selfcheckinGpsVerification()
+	{
+		return max(-1, VBOFactory::getConfig()->getInt('selfcheckin_gps_verification', 0));
+	}
+
+	/**
 	 * Whether upselling extra services is enabled.
 	 * 
 	 * @return 	boolean 	true if enabled, false otherwise.
@@ -7190,6 +7233,12 @@ class VikBooking
 			}
 		}
 
+		/**
+		 * Added another OR clause (last one) to match season records that completely contain the displayed dates interval.
+		 * This was mostly affecting the page "Rates Overview" of the back-end section.
+		 * 
+		 * @since 	1.18.19 (J) - 1.8.19 (WP)
+		 */
 		$q = "SELECT * FROM `#__vikbooking_seasons` WHERE (" .
 			($sto > $sfrom ? "(`from` <= " . $sfrom . " AND `to` >= " . $sto . ") " : "") .
 			($sto > $sfrom ? "OR (`from` <= " . $sfrom . " AND `to` >= " . $sfrom . ") " : "(`from` <= " . $sfrom . " AND `to` <= " . $sfrom . " AND `from` > `to`) ") .
@@ -7199,6 +7248,7 @@ class VikBooking
 			($sto > $sfrom ? " OR (`from` >= " . $sfrom . " AND `from` < " . $sto . " AND `to` < " . $sfrom . " AND `to` < " . $sto . " AND `from` > `to`)" : " OR (`from` < " . $sfrom . " AND `to` >= " . $sto . " AND `from` <= " . $sto . " AND `to` < " . $sfrom . " AND `from` < `to`)") .
 			($sto > $sfrom ? " OR (`from` > " . $sfrom . " AND `from` > " . $sto . " AND `to` >= " . $sfrom . " AND `to` < " . $sto . " AND `from` > `to`)" : " OR (`from` >= " . $sfrom . " AND `from` > " . $sto . " AND `to` > " . $sfrom . " AND `to` > " . $sto . " AND `from` < `to`) OR (`from` < " . $sfrom . " AND `from` < " . $sto . " AND `to` < " . $sfrom . " AND `to` <= " . $sto . " AND `from` < `to`)") . 
 			($sto < $sfrom ? " OR (`from` = 0 AND `to` >= " . $sto . " AND `to` >= " . $sfrom . ")" : '') .
+			($sto < $sfrom ? " OR (`from` < " . $sto . " AND `to` > " . $sfrom . " AND `from` < `to`)" : '') .
 			") ORDER BY `#__vikbooking_seasons`.`promo` ASC;";
 
 		/**

@@ -796,12 +796,14 @@ final class VBODooraccessFactory
                 continue;
             }
 
-            // get the device name and listings involved with the reservation
+            // get the device name, instructions and listings involved with the reservation
             $deviceName = '';
+            $deviceInstructions = '';
             $deviceListings = [];
             try {
                 $device = $integration->getDeviceById((string) $previousData['device']);
                 $deviceName = $device->getName();
+                $deviceInstructions = $device->getUnlockInstructions();
                 $deviceListings = array_intersect($bookedListingIds, $device->getConnectedListings());
                 $deviceListings = array_map(function($listingId) {
                     return VikBooking::getRoomInfo($listingId, ['name'], true)['name'] ?? $listingId;
@@ -819,12 +821,13 @@ final class VBODooraccessFactory
             }
 
             // push passcode and device information
-            $devicePasscodesPool[] = [
-                'deviceName' => $deviceName,
-                'deviceId'   => $previousData['device'],
-                'passcode'   => $passcodeValue,
-                'listings'   => $deviceListings,
-            ];
+            $devicePasscodesPool[] = array_filter([
+                'deviceName'   => $deviceName,
+                'deviceId'     => $previousData['device'],
+                'passcode'     => $passcodeValue,
+                'instructions' => $deviceInstructions,
+                'listings'     => $deviceListings,
+            ]);
 
             // increase provider-profile counter
             $devicePasscodesSignatures[$passcodeSignature] = ($devicePasscodesSignatures[$passcodeSignature] ?? 0) + 1;

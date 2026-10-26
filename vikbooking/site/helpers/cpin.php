@@ -471,7 +471,7 @@ class VikBookingCustomersPin
 
 	/**
 	 * Get customer array by booking ID.
-	 * Also returns the pax_data information.
+	 * Also appends pax_data and related information.
 	 * 
 	 * @param 	int 	$orderid 	the VBO booking ID.
 	 * 
@@ -484,13 +484,25 @@ class VikBookingCustomersPin
 		if (empty($orderid)) {
 			return [];
 		}
-		$q = "SELECT `idcustomer`, `signature`, `pax_data` FROM `#__vikbooking_customers_orders` WHERE `idorder`=".(int)$orderid.";";
-		$this->dbo->setQuery($q);
+
+		// fetch customer-booking data
+		$this->dbo->setQuery(
+			$this->dbo->getQuery(true)
+				->select([
+					$this->dbo->qn('idcustomer'),
+					$this->dbo->qn('signature'),
+					$this->dbo->qn('pax_data'),
+				])
+				->from($this->dbo->qn('#__vikbooking_customers_orders'))
+				->where($this->dbo->qn('idorder') . ' = ' . (int) $orderid)
+		);
+
 		$data = $this->dbo->loadAssoc();
 		if (!$data) {
 			return [];
 		}
 
+		// fetch customer data
 		$customer = $this->getCustomerByID($data['idcustomer']);
 		if ($customer) {
 			/**

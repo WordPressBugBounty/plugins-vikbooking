@@ -1,8 +1,8 @@
 msgid ""
 msgstr ""
 "Project-Id-Version: VikBooking\n"
-"POT-Creation-Date: 2026-10-20 19:15+0200\n"
-"PO-Revision-Date: 2026-10-20 19:15+0200\n"
+"POT-Creation-Date: 2026-10-26 14:52+0100\n"
+"PO-Revision-Date: 2026-10-26 14:52+0100\n"
 "Last-Translator: \n"
 "Language-Team: extensionsforjoomla.com\n"
 "Language: en_US\n"
@@ -13378,12 +13378,10 @@ msgid "Guest phone number detected in conversation."
 msgstr "Guest phone number detected in conversation."
 
 #: libraries/language/admin.php:8765
-#| msgid "Phone Number"
 msgid "Guest phone number"
 msgstr "Guest phone number"
 
 #: libraries/language/admin.php:8768
-#| msgid "Missing sub-unit"
 msgid "Missing"
 msgstr "Missing"
 
@@ -13398,6 +13396,39 @@ msgstr ""
 "phone number. When \"Missing\" is selected, reservations with temporary or "
 "alias phone numbers will also be excluded, as some OTAs may redact phone "
 "numbers shared through messages."
+
+#: libraries/language/admin.php:8774
+#| msgid "Pre Check-in Enabled"
+msgid "Self Check-in Enabled"
+msgstr "Self Check-in Enabled"
+
+#: libraries/language/admin.php:8777
+#| msgid "Vik Channel Manager is not installed."
+msgid "Requires the Channel Manager with the AI services enabled."
+msgstr "Requires the Channel Manager with the AI services enabled."
+
+#. TRANSLATORS: i.e. Maximum distance: 100 meters
+#: libraries/language/admin.php:8781
+#, php-format
+#| msgid "Minimum stay: %d nights"
+msgctxt "i.e. Maximum distance: 100 meters"
+msgid "Maximum distance: %d meters"
+msgstr "Maximum distance: %d meters"
+
+#: libraries/language/admin.php:8784
+#| msgid "Restriction Name"
+msgid "Verification method"
+msgstr "Verification method"
+
+#: libraries/language/admin.php:8787
+#| msgid "Cancel Modification"
+msgid "Manual verification"
+msgstr "Manual verification"
+
+#: libraries/language/admin.php:8790
+#| msgid "Search Notification"
+msgid "GPS verification"
+msgstr "GPS verification"
 
 #: libraries/language/adminsys.php:45
 msgid "Vik Booking"

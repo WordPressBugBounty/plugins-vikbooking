@@ -8770,6 +8770,25 @@ class VikBookingLanguageAdmin implements JLanguageHandler
 			case 'VBO_MISSING_GPHONE_HELP':
 				$result = __('Choose whether to target all OTA reservations or only those without a guest phone number. When "Missing" is selected, reservations with temporary or alias phone numbers will also be excluded, as some OTAs may redact phone numbers shared through messages.', 'vikbooking');
 				break;
+			case 'VBO_CONFIG_SELFCHECKIN_ON':
+				$result = __('Self Check-in Enabled', 'vikbooking');
+				break;
+			case 'VBO_CM_AI_REQUIRED':
+				$result = __('Requires the Channel Manager with the AI services enabled.', 'vikbooking');
+				break;
+			case 'VBO_MAX_DISTANCE_METERS':
+				// @TRANSLATORS: i.e. Maximum distance: 100 meters
+				$result = _x('Maximum distance: %d meters', 'i.e. Maximum distance: 100 meters', 'vikbooking');
+				break;
+			case 'VBO_VERIFICATION_METHOD':
+				$result = __('Verification method', 'vikbooking');
+				break;
+			case 'VBO_MANUAL_VERIFICATION':
+				$result = __('Manual verification', 'vikbooking');
+				break;
+			case 'VBO_GPS_VERIFICATION':
+				$result = __('GPS verification', 'vikbooking');
+				break;
 		}
 
 		return $result;

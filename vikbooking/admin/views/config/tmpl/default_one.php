@@ -82,10 +82,11 @@ $smartseach_type = VikBooking::getSmartSearchType(true);
 
 $vbosef = is_file(VBO_SITE_PATH . DIRECTORY_SEPARATOR . 'router.php');
 
-$vcm_autoupd  		= (int)VikBooking::vcmAutoUpdate();
-$chat_enabled 		= (int)VikBooking::chatEnabled();
-$precheckin_enabled = (int)VikBooking::precheckinEnabled();
-$upselling_enabled  = (int)VikBooking::upsellingEnabled();
+$vcm_autoupd  		 = (int) VikBooking::vcmAutoUpdate();
+$chat_enabled 		 = (int) VikBooking::chatEnabled();
+$precheckin_enabled  = (int) VikBooking::precheckinEnabled();
+$upselling_enabled   = (int) VikBooking::upsellingEnabled();
+$selfcheckin_enabled = (int) VikBooking::selfcheckinEnabled();
 
 $nowdf = VikBooking::getDateFormat(true);
 if ($nowdf == "%d/%m/%Y") {
@@ -125,6 +126,7 @@ function vboChangeMultiRoomSearch(type) {
 
 var chatenabled = <?php echo $chat_enabled; ?>;
 var precheckinenabled = <?php echo $precheckin_enabled; ?>;
+var selfcheckinenabled = <?php echo $selfcheckin_enabled; ?>;
 
 jQuery(function() {
 
@@ -149,6 +151,18 @@ jQuery(function() {
 			jQuery('.precheckin-params-tr').fadeIn();
 		} else {
 			jQuery('.precheckin-params-tr').fadeOut();
+		}
+	});
+
+	jQuery('input[name="selfcheckinenabled"]').change(function() {
+		if (selfcheckinenabled < 0) {
+			jQuery('.selfcheckin-params-tr').hide();
+			return;
+		}
+		if (jQuery(this).is(':checked') && parseInt(jQuery(this).val()) > 0) {
+			jQuery('.selfcheckin-params-tr').fadeIn();
+		} else {
+			jQuery('.selfcheckin-params-tr').fadeOut();
 		}
 	});
 
@@ -285,6 +299,30 @@ jQuery(function() {
 					</div>
 				</div>
 				<div class="vbo-param-container">
+					<div class="vbo-param-label"><?php echo $vbo_app->createPopover(array('title' => JText::translate('VBCONFIGUPSELLINGENABLED'), 'content' => JText::translate('VBCONFIGUPSELLINGENABLEDHELP'))); ?> <?php echo JText::translate('VBCONFIGUPSELLINGENABLED'); ?></div>
+					<div class="vbo-param-setting"><?php echo $vbo_app->printYesNoButtons('upsellingenabled', JText::translate('VBYES'), JText::translate('VBNO'), $upselling_enabled, 1, 0); ?></div>
+				</div>
+				<?php
+				$orphans_calcm = VikBooking::orphansCalculation();
+				?>
+				<div class="vbo-param-container">
+					<div class="vbo-param-label"><?php echo $vbo_app->createPopover(array('title' => JText::translate('VBOCONFIGORPHANSCALCM'), 'content' => JText::translate('VBOCONFIGORPHANSCALCMHELP'))); ?> <?php echo JText::translate('VBOCONFIGORPHANSCALCM'); ?></div>
+					<div class="vbo-param-setting">
+						<select name="orphanscal">
+							<option value="next"<?php echo $orphans_calcm == 'next' ? ' selected="selected"' : ''; ?>><?php echo JText::translate('VBOCONFIGORPHANSCALCMN'); ?></option>
+							<option value="prevnext"<?php echo $orphans_calcm == 'prevnext' ? ' selected="selected"' : ''; ?>><?php echo JText::translate('VBOCONFIGORPHANSCALCMPN'); ?></option>
+						</select>
+					</div>
+				</div>
+			</div>
+		</div>
+	</fieldset>
+
+	<fieldset class="adminform">
+		<div class="vbo-params-wrap">
+			<legend class="adminlegend"><?php echo JText::translate('VBOMANAGECHECKIN'); ?></legend>
+			<div class="vbo-params-container">
+				<div class="vbo-param-container">
 					<div class="vbo-param-label"><?php echo JText::translate('VBCONFIGPRECHECKINENABLED'); ?></div>
 					<div class="vbo-param-setting"><?php echo $vbo_app->printYesNoButtons('precheckinenabled', JText::translate('VBYES'), JText::translate('VBNO'), $precheckin_enabled, 1, 0); ?></div>
 				</div>
@@ -309,22 +347,6 @@ jQuery(function() {
 							<?php
 						}
 						?>
-						</select>
-					</div>
-				</div>
-				<div class="vbo-param-container">
-					<div class="vbo-param-label"><?php echo $vbo_app->createPopover(array('title' => JText::translate('VBCONFIGUPSELLINGENABLED'), 'content' => JText::translate('VBCONFIGUPSELLINGENABLEDHELP'))); ?> <?php echo JText::translate('VBCONFIGUPSELLINGENABLED'); ?></div>
-					<div class="vbo-param-setting"><?php echo $vbo_app->printYesNoButtons('upsellingenabled', JText::translate('VBYES'), JText::translate('VBNO'), $upselling_enabled, 1, 0); ?></div>
-				</div>
-				<?php
-				$orphans_calcm = VikBooking::orphansCalculation();
-				?>
-				<div class="vbo-param-container">
-					<div class="vbo-param-label"><?php echo $vbo_app->createPopover(array('title' => JText::translate('VBOCONFIGORPHANSCALCM'), 'content' => JText::translate('VBOCONFIGORPHANSCALCMHELP'))); ?> <?php echo JText::translate('VBOCONFIGORPHANSCALCM'); ?></div>
-					<div class="vbo-param-setting">
-						<select name="orphanscal">
-							<option value="next"<?php echo $orphans_calcm == 'next' ? ' selected="selected"' : ''; ?>><?php echo JText::translate('VBOCONFIGORPHANSCALCMN'); ?></option>
-							<option value="prevnext"<?php echo $orphans_calcm == 'prevnext' ? ' selected="selected"' : ''; ?>><?php echo JText::translate('VBOCONFIGORPHANSCALCMPN'); ?></option>
 						</select>
 					</div>
 				</div>

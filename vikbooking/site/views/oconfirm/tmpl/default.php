@@ -1017,10 +1017,10 @@ if (count($cfields)) {
 		} else {
 			$isreq = "";
 		}
-		if (!empty ($cf['poplink'])) {
-			$fname = "<a href=\"" . $cf['poplink'] . "\" id=\"vbf" . $cf['id'] . "\" target=\"_blank\" class=\"vbmodal\">" . JText::translate($cf['name']) . "</a>";
+		if (!empty($cf['poplink'])) {
+			$fname = "<a href=\"" . JHtml::fetch('esc_url', $cf['poplink']) . "\" id=\"vbf" . $cf['id'] . "\" target=\"_blank\" class=\"vbmodal\">" . JHtml::fetch('esc_html', JText::translate($cf['name'])) . "</a>";
 		} else {
-			$fname = "<label id=\"vbf" . $cf['id'] . "\" for=\"vbf-inp" . $cf['id'] . "\">" . JText::translate($cf['name']) . "</label>";
+			$fname = "<label id=\"vbf" . $cf['id'] . "\" for=\"vbf-inp" . $cf['id'] . "\">" . JHtml::fetch('esc_html', JText::translate($cf['name'])) . "</label>";
 		}
 		if ($cf['type'] == "text") {
 			$def_textval = '';
@@ -1147,7 +1147,7 @@ if (count($cfields)) {
 			?>
 			<div class="vbo-oconfirm-cfield-entry vbo-oconfirm-cfield-entry-separator">
 				<div class="vbo-oconfirm-cfield-separator <?php echo $cfsepclass; ?>">
-					<h4><?php echo JText::translate($cf['name']); ?></h4>
+					<h4><?php echo JHtml::fetch('esc_html', JText::translate($cf['name'])); ?></h4>
 				</div>
 			</div>
 			<?php

@@ -8149,6 +8149,18 @@ class VikBookingController extends JControllerVikBooking
 		// this may be a negative integer, it should not be unsigned
 		$config->set('precheckinminoffset', VikRequest::getInt('precheckinminoffset', 0, 'request'));
 
+		/**
+		 * Self check-in configuration settings.
+		 * 
+		 * @since 	1.19.0 (J) - 1.9.0 (WP)
+		 */
+		$pselfcheckinenabled = VikRequest::getBool('selfcheckinenabled', false, 'request');
+		$pselfcheckin_verification_method = VikRequest::getString('selfcheckin_verification_method', 'manual', 'request');
+		$pselfcheckin_gps_verification = max(-1, VikRequest::getInt('selfcheckin_gps_verification', 0, 'request'));
+		$config->set('selfcheckinenabled', (int) $pselfcheckinenabled);
+		$config->set('selfcheckin_verification_method', $pselfcheckin_verification_method);
+		$config->set('selfcheckin_gps_verification', $pselfcheckin_gps_verification);
+
 		$pupsellingenabled = VikRequest::getInt('upsellingenabled', 0, 'request');
 		$pupsellingenabled = $pupsellingenabled > 0 ? 1 : 0;
 		$config->set('upselling', $pupsellingenabled);

@@ -2,14 +2,14 @@
 # This file is distributed under the GPL2.
 msgid ""
 msgstr ""
-"Project-Id-Version: VikBooking 1.8.17\n"
+"Project-Id-Version: VikBooking 1.8.19\n"
 "Report-Msgid-Bugs-To: https://wordpress.org/support/plugin/VikBooking\n"
 "Last-Translator: FULL NAME <EMAIL@ADDRESS>\n"
 "Language-Team: LANGUAGE <LL@li.org>\n"
 "MIME-Version: 1.0\n"
 "Content-Type: text/plain; charset=UTF-8\n"
 "Content-Transfer-Encoding: 8bit\n"
-"POT-Creation-Date: 2026-10-20T17:20:17+00:00\n"
+"POT-Creation-Date: 2026-10-26T14:06:41+00:00\n"
 "PO-Revision-Date: YEAR-MO-DA HO:MI+ZONE\n"
 "X-Generator: WP-CLI 2.12.0\n"
 "X-Domain: vikbooking\n"
@@ -11668,6 +11668,32 @@ msgstr ""
 msgid "Choose whether to target all OTA reservations or only those without a guest phone number. When \"Missing\" is selected, reservations with temporary or alias phone numbers will also be excluded, as some OTAs may redact phone numbers shared through messages."
 msgstr ""
 
+#: libraries/language/admin.php:8774
+msgid "Self Check-in Enabled"
+msgstr ""
+
+#: libraries/language/admin.php:8777
+msgid "Requires the Channel Manager with the AI services enabled."
+msgstr ""
+
+#: libraries/language/admin.php:8781
+#, php-format
+msgctxt "i.e. Maximum distance: 100 meters"
+msgid "Maximum distance: %d meters"
+msgstr ""
+
+#: libraries/language/admin.php:8784
+msgid "Verification method"
+msgstr ""
+
+#: libraries/language/admin.php:8787
+msgid "Manual verification"
+msgstr ""
+
+#: libraries/language/admin.php:8790
+msgid "GPS verification"
+msgstr ""
+
 #: libraries/language/adminsys.php:45
 msgid "Vik Booking"
 msgstr ""
@@ -14479,7 +14505,7 @@ msgstr ""
 msgid "VikBooking - Page Overrides"
 msgstr ""
 
-#: libraries/system/builder.php:738
+#: libraries/system/builder.php:829
 msgid "Page Overrides"
 msgstr ""
 

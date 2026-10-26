@@ -1726,20 +1726,36 @@ class VikBookingController extends JControllerVikBooking
 
 	public function reqinfo()
 	{
-		$proomid = VikRequest::getInt('roomid', '', 'request');
-		$preqinfotoken = VikRequest::getInt('reqinfotoken', '', 'request');
-		$pitemid = VikRequest::getInt('Itemid', '', 'request');
 		$dbo = JFactory::getDBO();
 		$session = JFactory::getSession();
 		$mainframe = JFactory::getApplication();
 		$vbo_app = VikBooking::getVboApplication();
+
+		$proomid = VikRequest::getInt('roomid', 0, 'request');
+		$preqinfotoken = VikRequest::getInt('reqinfotoken', 0, 'request');
+		$pitemid = VikRequest::getInt('Itemid', 0, 'request');
+
 		if (!empty($proomid)) {
-			$q = "SELECT `id`,`name` FROM `#__vikbooking_rooms` WHERE `id`=".(int)$proomid.";";
+			$q = "SELECT `id`,`name`,`params` FROM `#__vikbooking_rooms` WHERE `id`=".(int)$proomid.";";
 			$dbo->setQuery($q);
-			$dbo->execute();
-			if ($dbo->getNumRows() == 1) {
-				$room = $dbo->loadAssocList();
+			$room = $dbo->loadAssocList();
+			if ($room) {
 				$goto = JRoute::rewrite('index.php?option=com_vikbooking&view=roomdetails&roomid='.$room[0]['id'].'&Itemid='.$pitemid, false);
+
+				if (!JSession::checkToken()) {
+					// missing CSRF-proof token
+					$mainframe->enqueueMessage(JText::translate('JINVALID_TOKEN'), 'error');
+					$mainframe->redirect($goto);
+					$mainframe->close();
+				}
+
+				if (!((bool) VikBooking::getRoomParam('reqinfo', $room[0]['params']))) {
+					// contact requests have been disabled
+					$mainframe->enqueueMessage(JText::translate('JERROR_ALERTNOAUTHOR'), 'error');
+					$mainframe->redirect($goto);
+					$mainframe->close();
+				}
+
 				$preqname = VikRequest::getString('reqname', '', 'request');
 				$preqemail = VikRequest::getString('reqemail', '', 'request');
 				$preqmess = VikRequest::getString('reqmess', '', 'request');

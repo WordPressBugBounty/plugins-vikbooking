@@ -212,7 +212,7 @@ CREATE TABLE IF NOT EXISTS `#__vikbooking_customers_orders` (
   `identity` varchar(256) DEFAULT NULL,
   `verification_data` varchar(1024) DEFAULT NULL,
   PRIMARY KEY (`id`)
-) ENGINE=InnoDB  DEFAULT CHARSET=utf8 AUTO_INCREMENT=1 ;
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE utf8mb4_general_ci AUTO_INCREMENT=1 ;
 
 CREATE TABLE IF NOT EXISTS `#__vikbooking_customers_coupons` (
   `idcustomer` int(10) NOT NULL,
@@ -232,7 +232,7 @@ CREATE TABLE IF NOT EXISTS `#__vikbooking_cronjobs` (
   `flag_char` text DEFAULT NULL,
   `published` tinyint(1) NOT NULL DEFAULT 1,
   PRIMARY KEY (`id`)
-) ENGINE=InnoDB  DEFAULT CHARSET=utf8 AUTO_INCREMENT=1 ;
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE utf8mb4_general_ci AUTO_INCREMENT=1 ;
 
 CREATE TABLE IF NOT EXISTS `#__vikbooking_dispcost` (
   `id` int(10) unsigned NOT NULL AUTO_INCREMENT,

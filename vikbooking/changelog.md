@@ -1,5 +1,15 @@
 # Changelog
 
+## 1.8.19
+
+*Release date - 26 October 2026*
+
+- Automatic sub-unit relocation cap applied to large integer numbers for combinations count.
+- DAC device unlock instructions included for booking passcode return value.
+- Improved seasonal rates pre-loading for the page "Rates Overview".
+- Updated charset and collation to utf8mb4 for some database tables to support emojis.
+- XSS prevention with custom fields management functions.
+
 ## 1.8.18
 
 *Release date - 21 October 2026*
