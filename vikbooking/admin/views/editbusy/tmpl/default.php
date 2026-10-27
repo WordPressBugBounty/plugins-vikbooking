@@ -1362,10 +1362,10 @@ function vboSearchExtraCost(elem) {
 									?>
 									<div class="vbo-editbooking-room-service vbo-editbooking-room-meal-plan">
 										<div class="vbo-editbooking-room-service-inner vbo-editbooking-room-meal-plan-inner">
-											<label for="mealplan-<?php echo $num; ?>-<?php echo $meal_enum; ?>"><?php echo $meal_name; ?></label>
+											<label for="<?php echo JHtml::fetch('esc_attr', sprintf('mealplan-%d-%s', $num, $meal_enum)); ?>"><?php echo $meal_name; ?></label>
 										</div>
 										<div class="vbo-editbooking-room-service-check vbo-editbooking-room-meal-plan-check">
-											<input type="checkbox" name="mealplan<?php echo $num; ?>[]" id="mealplan-<?php echo $num; ?>-<?php echo $meal_enum; ?>" value="<?php echo $meal_enum; ?>" <?php echo $meal_included ? 'checked="checked"' : ''; ?>/>
+											<input type="checkbox" name="mealplan<?php echo $num; ?>[]" id="<?php echo JHtml::fetch('esc_attr', sprintf('mealplan-%d-%s', $num, $meal_enum)); ?>" value="<?php echo JHtml::fetch('esc_attr', $meal_enum); ?>" <?php echo $meal_included ? 'checked="checked"' : ''; ?>/>
 										</div>
 									</div>
 									<?php
@@ -1417,7 +1417,7 @@ function vboSearchExtraCost(elem) {
 									$oval = "";
 									if (intval($o['hmany']) == 1) {
 										if (array_key_exists($o['id'], $arropt)) {
-											$oval = $arropt[$o['id']];
+											$oval = (int) $arropt[$o['id']];
 										}
 									} else {
 										if (array_key_exists($o['id'], $arropt) && !is_array($arropt[$o['id']])) {
@@ -1523,7 +1523,7 @@ function vboSearchExtraCost(elem) {
 											</div>
 										</div>
 										<div class="vbo-editbooking-room-service-check vbo-editbooking-room-option-check">
-											<?php echo (intval($o['hmany'])==1 ? "<input type=\"number\" name=\"optid".$num.$o['id']."\" id=\"optid".$num.$o['id']."\" value=\"".$oval."\" min=\"0\" />" : "<input type=\"checkbox\" name=\"optid".$num.$o['id']."\" id=\"optid".$num.$o['id']."\" value=\"".$optquancheckb."\"".$oval."/>"); ?>
+											<?php echo (intval($o['hmany']) == 1 ? "<input type=\"number\" name=\"optid" . $num . $o['id'] . "\" id=\"optid" . $num . $o['id'] . "\" value=\"" . JHtml::fetch('esc_attr', $oval) . "\" min=\"0\" />" : "<input type=\"checkbox\" name=\"optid" . $num . $o['id'] . "\" id=\"optid" . $num . $o['id'] . "\" value=\"" . JHtml::fetch('esc_attr', $optquancheckb) . "\"" . $oval . "/>"); ?>
 										</div>
 									</div>
 										<?php
@@ -1556,7 +1556,7 @@ function vboSearchExtraCost(elem) {
 										<div class="vbo-ebusy-extracosts-cellname">
 											<input type="text" name="extracn[<?php echo $num; ?>][]" value="<?php echo JHtml::fetch('esc_attr', $ecv['name']); ?>" placeholder="<?php echo JHtml::fetch('esc_attr', JText::translate('VBPEDITBUSYEXTRACNAME')); ?>" size="25" />
 											<input type="hidden" name="extractype[<?php echo $num; ?>][]" value="<?php echo isset($ecv['type']) ? JHtml::fetch('esc_attr', $ecv['type']) : ''; ?>" />
-											<input type="hidden" name="extracfk[<?php echo $num; ?>][]" value="<?php echo isset($ecv['fk']) ? (string)$ecv['fk'] : ''; ?>" />
+											<input type="hidden" name="extracfk[<?php echo $num; ?>][]" value="<?php echo isset($ecv['fk']) ? JHtml::fetch('esc_attr', (string) $ecv['fk']) : ''; ?>" />
 											<input type="hidden" name="extracdata[<?php echo $num; ?>][]" value="<?php echo isset($ecv['data']) ? JHtml::fetch('esc_attr', json_encode($ecv['data'])) : ''; ?>" />
 										</div>
 										<div class="vbo-ebusy-extracosts-cellcost">
@@ -1783,7 +1783,7 @@ function vboSearchExtraCost(elem) {
 									$oval = "";
 									if (intval($o['hmany']) == 1) {
 										if (array_key_exists($o['id'], $arropt)) {
-											$oval = $arropt[$o['id']];
+											$oval = (int) $arropt[$o['id']];
 										}
 									} else {
 										if (array_key_exists($o['id'], $arropt) && !is_array($arropt[$o['id']])) {
@@ -1875,7 +1875,7 @@ function vboSearchExtraCost(elem) {
 										<div class="vbo-editbooking-room-service-inner vbo-editbooking-room-option-inner">
 											<label for="optid<?php echo $num.$o['id']; ?>"><?php echo $o['name']; ?></label>
 											<div class="vbo-editbooking-room-service-check vbo-editbooking-room-option-check">
-												<?php echo (intval($o['hmany'])==1 ? "<input type=\"number\" name=\"optid".$num.$o['id']."\" id=\"optid".$num.$o['id']."\" value=\"".$oval."\" min=\"0\"/>" : "<input type=\"checkbox\" name=\"optid".$num.$o['id']."\" id=\"optid".$num.$o['id']."\" value=\"".$optquancheckb."\"".$oval."/>"); ?>
+												<?php echo (intval($o['hmany']) == 1 ? "<input type=\"number\" name=\"optid" . $num . $o['id'] . "\" id=\"optid" . $num . $o['id'] . "\" value=\"" . JHtml::fetch('esc_attr', $oval) . "\" min=\"0\"/>" : "<input type=\"checkbox\" name=\"optid" . $num . $o['id'] . "\" id=\"optid" . $num . $o['id'] . "\" value=\"" . JHtml::fetch('esc_attr', $optquancheckb) . "\"" . $oval . "/>"); ?>
 											</div>
 										</div>
 									</div>

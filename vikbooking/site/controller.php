@@ -613,16 +613,21 @@ class VikBookingController extends JControllerVikBooking
 		$optstr = [];
 		$children_age = [];
 		if (!empty($poptionals)) {
-			$stepo = explode(";", $poptionals);
+			$stepo = array_values(array_filter(explode(';', $poptionals)));
 			foreach ($stepo as $roptkey => $oo) {
-				if (empty($oo)) {
-					continue;
-				}
 				$stept = explode(":", $oo);
 				$rnoid = explode("_", $stept[0]);
+				if (!is_numeric($rnoid[0])) {
+					// prevent calculation errors
+					showSelectVb('Unexpected and unsupported room options format.');
+					return;
+				}
+
+				// get room index
+				$rnoid[0] = (int) $rnoid[0];
 				$room_ind = $rnoid[0] - 1;
 
-				$q = "SELECT * FROM `#__vikbooking_optionals` WHERE `id`=" . (int)$rnoid[1];
+				$q = "SELECT * FROM `#__vikbooking_optionals` WHERE `id`=" . (int) $rnoid[1];
 				$dbo->setQuery($q, 0, 1);
 				$actopt = $dbo->loadAssocList();
 				if (!$actopt) {
@@ -645,15 +650,15 @@ class VikBookingController extends JControllerVikBooking
 				}
 
 				$chvar = '';
-				if (!empty($actopt[0]['ageintervals']) && $arrpeople[$rnoid[0]]['children'] > 0 && strstr($stept[1], '-') != false) {
+				if (!empty($actopt[0]['ageintervals']) && ($arrpeople[$rnoid[0]]['children'] ?? 0) > 0 && strstr(($stept[1] ?? ''), '-') != false) {
 					$optagenames = VikBooking::getOptionIntervalsAges($actopt[0]['ageintervals']);
 					$optagepcent = VikBooking::getOptionIntervalsPercentage($actopt[0]['ageintervals']);
 					$optageovrct = VikBooking::getOptionIntervalChildOverrides($actopt[0], $arrpeople[$rnoid[0]]['adults'], $arrpeople[$rnoid[0]]['children']);
 					$child_num 	 = VikBooking::getRoomOptionChildNumber($poptionals, $actopt[0]['id'], $roptkey, $arrpeople[$rnoid[0]]['children']);
 					$optagecosts = VikBooking::getOptionIntervalsCosts(isset($optageovrct['ageintervals_child' . ($child_num + 1)]) ? $optageovrct['ageintervals_child' . ($child_num + 1)] : $actopt[0]['ageintervals']);
 					$agestept = explode('-', $stept[1]);
-					$stept[1] = $agestept[0];
-					$chvar = $agestept[1];
+					$stept[1] = (int) $agestept[0];
+					$chvar = (int) $agestept[1];
 					if (array_key_exists(($chvar - 1), $optagepcent) && $optagepcent[($chvar - 1)] == 1) {
 						//percentage value of the adults tariff
 						if ($is_package === true) {
@@ -678,6 +683,7 @@ class VikBookingController extends JControllerVikBooking
 					$realcost = (intval($actopt[0]['perday']) == 1 ? (floatval($optagecosts[($chvar - 1)]) * $use_los * $stept[1]) : (floatval($optagecosts[($chvar - 1)]) * $stept[1]));
 					$children_age[$rnoid[0]][] = array('ageinterval' => $optagenames[($chvar - 1)], 'age' => '', 'cost' => $realcost);
 				} else {
+					$stept[1] = (int) ($stept[1] ?? 1);
 					$actopt[0]['quan'] = $stept[1];
 					// VBO 1.11 - options percentage cost of the room total fee
 					if ($is_package === true) {
@@ -2056,11 +2062,8 @@ class VikBookingController extends JControllerVikBooking
 				$pricestr[$num] = VikBooking::getPriceName($tars[$num]['idprice'], $vbo_tn) . ": " . $calctar . " " . $currencyname . (!empty($tars[$num]['attrdata']) ? "\n" . VikBooking::getPriceAttr($tars[$num]['idprice'], $vbo_tn) . ": " . $tars[$num]['attrdata'] : "");
 			}
 			if (!empty($or['optionals'])) {
-				$stepo = explode(";", $or['optionals']);
+				$stepo = array_values(array_filter(explode(';', $or['optionals'])));
 				foreach ($stepo as $roptkey => $oo) {
-					if (empty($oo)) {
-						continue;
-					}
 					$stept = explode(":", $oo);
 					$q = "SELECT * FROM `#__vikbooking_optionals` WHERE `id`=" . $dbo->quote($stept[0]) . ";";
 					$dbo->setQuery($q);
@@ -2073,15 +2076,15 @@ class VikBookingController extends JControllerVikBooking
 						$opt_params = is_array($opt_params) ? $opt_params : [];
 
 						$chvar = '';
-						if (!empty($actopt[0]['ageintervals']) && $or['children'] > 0 && strstr($stept[1], '-') != false) {
+						if (!empty($actopt[0]['ageintervals']) && $or['children'] > 0 && strstr(($stept[1] ?? ''), '-') != false) {
 							$optagenames = VikBooking::getOptionIntervalsAges($actopt[0]['ageintervals']);
 							$optagepcent = VikBooking::getOptionIntervalsPercentage($actopt[0]['ageintervals']);
 							$optageovrct = VikBooking::getOptionIntervalChildOverrides($actopt[0], $or['adults'], $or['children']);
 							$child_num 	 = VikBooking::getRoomOptionChildNumber($or['optionals'], $actopt[0]['id'], $roptkey, $or['children']);
 							$optagecosts = VikBooking::getOptionIntervalsCosts(isset($optageovrct['ageintervals_child' . ($child_num + 1)]) ? $optageovrct['ageintervals_child' . ($child_num + 1)] : $actopt[0]['ageintervals']);
 							$agestept = explode('-', $stept[1]);
-							$stept[1] = $agestept[0];
-							$chvar = $agestept[1];
+							$stept[1] = (int) $agestept[0];
+							$chvar = (int) $agestept[1];
 							if (array_key_exists(($chvar - 1), $optagepcent) && $optagepcent[($chvar - 1)] == 1) {
 								//percentage value of the adults tariff
 								if ($is_package === true || (!empty($or['cust_cost']) && $or['cust_cost'] > 0.00)) {
@@ -2103,6 +2106,7 @@ class VikBookingController extends JControllerVikBooking
 							$actopt[0]['quan'] = $stept[1];
 							$realcost = (intval($actopt[0]['perday']) == 1 ? (floatval($optagecosts[($chvar - 1)]) * $use_los * $stept[1]) : (floatval($optagecosts[($chvar - 1)]) * $stept[1]));
 						} else {
+							$stept[1] = (int) ($stept[1] ?? 1);
 							$actopt[0]['quan'] = $stept[1];
 							// VBO 1.11 - options percentage cost of the room total fee
 							if ($is_package === true || (!empty($or['cust_cost']) && $or['cust_cost'] > 0.00)) {

@@ -1273,6 +1273,13 @@ final class VBODooraccessFactory
                 // wrap the booking information into a registry
                 $registry = VBOBookingRegistry::getInstance($booking);
 
+                /**
+                 * Trigger event to allow third-party plugins to manipulate the booking registry.
+                 * 
+                 * @since   1.19.0 (J) - 1.9.0 (WP)
+                 */
+                VBOFactory::getPlatform()->getDispatcher()->trigger('onBeforeHandleBookingDoorAccess', ['checkin', $registry]);
+
                 // ensure this booking was never processed before
                 if ($integration->getBookingAccessProcessed($registry->getID())) {
                     // skip this booking as it was already processed
@@ -1677,6 +1684,13 @@ final class VBODooraccessFactory
             // both "at the time of booking" and "upon pre-checkin completed" integrations should run
             $generationTypes = ['booking', 'precheckin'];
         }
+
+        /**
+         * Trigger event to allow third-party plugins to manipulate the booking registry.
+         * 
+         * @since   1.19.0 (J) - 1.9.0 (WP)
+         */
+        VBOFactory::getPlatform()->getDispatcher()->trigger('onBeforeHandleBookingDoorAccess', [$type, $registry]);
 
         // count the door access handling actions performed
         $doorAccessActions = 0;

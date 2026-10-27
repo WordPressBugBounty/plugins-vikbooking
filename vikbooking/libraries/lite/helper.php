@@ -221,13 +221,6 @@ class VikBookingLiteHelper
 	 */
 	public function listenTosFieldSavingTask()
 	{
-		$user = JFactory::getUser();
-
-		if (!$this->app->isAdmin() || !$user->authorise('core.edit', 'com_vikbooking') || !$user->authorise('core.vbo.global', 'com_vikbooking'))
-		{
-			VBOHttpDocument::getInstance($this->app)->close(403, JText::translate('JERROR_ALERTNOAUTHOR'));
-		}
-
 		// check if we should save the TOS field
 		if ($this->app->input->get('task') == 'customf.savetosajax')
 		{
@@ -237,6 +230,12 @@ class VikBookingLiteHelper
 			}
 
 			$db = JFactory::getDbo();
+			$user = JFactory::getUser();
+
+			if (!$this->app->isAdmin() || !$user->authorise('core.edit', 'com_vikbooking') || !$user->authorise('core.vbo.global', 'com_vikbooking'))
+			{
+				VBOHttpDocument::getInstance($this->app)->close(403, JText::translate('JERROR_ALERTNOAUTHOR'));
+			}
 
 			$data = new stdClass;
 			$data->name    = $this->app->input->get('name', '', 'string');

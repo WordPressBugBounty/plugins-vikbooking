@@ -3,7 +3,7 @@ Contributors: e4jvikwp
 Tags: hotel booking, booking engine, channel manager, hotel, reservations
 Requires at least: 4.7
 Tested up to: 7.1
-Stable tag: 1.8.19
+Stable tag: 1.8.20
 Requires PHP: 7.4.0
 License: GPLv2 or later
 License URI: https://www.gnu.org/licenses/gpl-2.0.html
@@ -131,6 +131,13 @@ Vik Booking is the Booking Engine and PMS plugin, it can work alone on any exist
 
 == Changelog ==
 
+= 1.8.20 =
+*Release date - 27 October 2026*
+
+* Core framework updated.
+* Fixed invalid capability check affecting front-end pages.
+* Security improvements.
+
 = 1.8.19 =
 *Release date - 26 October 2026*
 
@@ -196,14 +203,6 @@ Vik Booking is the Booking Engine and PMS plugin, it can work alone on any exist
 * Improvements to RMS Occupancy Pace report data collection.
 * Outdated Channel Manager versions detection.
 * Multiple low-severity security fixes for CSRF and XSS prevention.
-
-= 1.8.12 =
-*Release date - 16 June 2026*
-
-* Added support to listing-level check-in instructions.
-* Door Access Control passcodes available in front-end booking details page.
-* Improved room-level minimum advance booking notice (empty notice allowed).
-* Fixed URL routing issue for meta-search landing pages.
 
 = Earlier versions =
 
