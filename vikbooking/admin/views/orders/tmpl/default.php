@@ -18,7 +18,7 @@ $orderby = $this->orderby;
 $ordersort = $this->ordersort;
 
 // list of IDs for which VCM should monitor the guest messages in the chat
-$vcm_bids = array();
+$vcm_bids = [];
 
 $dbo = JFactory::getDbo();
 $app = JFactory::getApplication();
@@ -26,6 +26,9 @@ $app = JFactory::getApplication();
 $vbo_app = VikBooking::getVboApplication();
 $vbo_app->loadDatePicker();
 $vbo_app->loadContextMenuAssets();
+
+// access guest media files model
+$mediaFilesModel = new VBOModelMediafiles;
 
 // JS lang def
 JText::script('VBOGENINVOICES');
@@ -478,8 +481,8 @@ $filters_set = false;
 			$otacurrency = strlen((string)$row['chcurrency']) ? $row['chcurrency'] : '';
 		}
 		//Customer Details
-		$custdata = $row['custdata'];
-		$custdata_parts = explode("\n", $row['custdata']);
+		$custdata = (string) $row['custdata'];
+		$custdata_parts = explode("\n", (string) $row['custdata']);
 		if (count($custdata_parts) > 2 && strpos($custdata_parts[0], ':') !== false && strpos($custdata_parts[1], ':') !== false) {
 			//get the first two fields
 			$custvalues = array();
@@ -507,6 +510,9 @@ $filters_set = false;
 				$custdata = substr($custdata, 0, 45) . " ...";
 			}
 		}
+
+		// escape raw customer data at this point
+		$custdata = $this->escape($custdata);
 
 		// customer profile picture
 		$customer_avatar = null;
@@ -771,15 +777,18 @@ $filters_set = false;
 					<?php
 				}
 
-				// build the proper invoice SID for bc
+				// build the proper invoice SID
 				$inv_sid = $row['sid'] ?: $row['idorderota'] ?: '';
-				if (empty($row['sid']) && is_file(implode(DIRECTORY_SEPARATOR, [VBO_SITE_PATH, 'helpers', 'invoices', 'generated', "{$row['id']}_{$row['sid']}.pdf"]))) {
-					// use the old file name signature for OTA bookings
-					$inv_sid = $row['sid'];
-				}
 				$invoice_path = implode(DIRECTORY_SEPARATOR, [VBO_SITE_PATH, 'helpers', 'invoices', 'generated', "{$row['id']}_{$inv_sid}.pdf"]);
+				// compute invoice URI first
+				$invoice_uri = $mediaFilesModel->getUriFromPath($invoice_path, 'auto', 'render') ?: VBO_SITE_URI . 'helpers/invoices/generated/' . $row['id'] . '_' . $inv_sid . '.pdf';
+				// convert invoice path, if needed, afterwards
+				$invoice_path = $mediaFilesModel->convertPath($invoice_path) ?: $invoice_path;
 
-				echo (is_file($invoice_path) ? '<a class="hasTooltip vbo-admin-invoiceicon" href="'.VBO_SITE_URI.'helpers/invoices/generated/'.$row['id'].'_'.$row['sid'].'.pdf" target="_blank" title="' . htmlspecialchars(JText::translate('VBOINVDOWNLOAD')) . '"><i class="' . VikBookingIcons::i('invoice') . '"></i></a>' : '');
+				if (is_file($invoice_path)) {
+					// print invoice link button
+					echo '<a class="hasTooltip vbo-admin-invoiceicon" href="' . JHtml::fetch('esc_attr', $invoice_uri) . '" target="_blank" title="' . htmlspecialchars(JText::translate('VBOINVDOWNLOAD')) . '"><i class="' . VikBookingIcons::i('invoice') . '"></i></a>';
+				}
 				?>
 				<span class="vbo-bookings-guestmessages-bubble-cont vbo-admin-tipsicon" style="display: none;" data-bid="<?php echo $row['id']; ?>">
 					<a href="index.php?option=com_vikbooking&task=editorder&cid[]=<?php echo $row['id']; ?>#messaging">

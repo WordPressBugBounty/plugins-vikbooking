@@ -919,7 +919,11 @@ $previous_checkins = VBOCheckinPax::getCustomerAllPaxData($order['id']);
 					case 12:
 						?>
 			<div class="vbo-checkin-commands-btn">
-				<button type="button" onclick="window.open('<?php echo VBO_SITE_URI.'helpers/checkins/generated/'.$customer['checkindoc']; ?>', '_blank');" class="btn btn-large btn-success"><i class="vboicn-download"></i> <?php echo JText::translate('VBODWNLCHECKINDOC'); ?></button>
+				<?php
+				// build document render URL
+				$documentUrl = (new VBOModelMediafiles)->buildMediaUrl('checkins', (string) $customer['checkindoc']);
+				?>
+				<button type="button" onclick="window.open('<?php echo $documentUrl; ?>', '_blank');" class="btn btn-large btn-success"><i class="vboicn-download"></i> <?php echo JText::translate('VBODWNLCHECKINDOC'); ?></button>
 			</div>
 						<?php
 						break;
@@ -1024,10 +1028,12 @@ $previous_checkins = VBOCheckinPax::getCustomerAllPaxData($order['id']);
 			<?php
 			//if the document exists, print the download button even if the check-out date is in the past
 			if ($order['checked'] != 0 && (count($customer) && !empty($customer['checkindoc']))) {
-				//download check-in doc button only for checked-in||out and check-in doc
+				// download check-in doc button only for checked-in||out and check-in doc
+				// build document render URL
+				$documentUrl = (new VBOModelMediafiles)->buildMediaUrl('checkins', (string) $customer['checkindoc']);
 				?>
 			<div class="vbo-checkin-commands-btn">
-				<button type="button" onclick="window.open('<?php echo VBO_SITE_URI.'helpers/checkins/generated/'.$customer['checkindoc']; ?>', '_blank');" class="btn btn-large btn-success"><i class="vboicn-download"></i> <?php echo JText::translate('VBODWNLCHECKINDOC'); ?></button>
+				<button type="button" onclick="window.open('<?php echo $documentUrl; ?>', '_blank');" class="btn btn-large btn-success"><i class="vboicn-download"></i> <?php echo JText::translate('VBODWNLCHECKINDOC'); ?></button>
 			</div>
 				<?php
 			}

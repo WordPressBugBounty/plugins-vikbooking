@@ -289,7 +289,7 @@ class VikBookingController extends JControllerVikBooking
 			$vbo_tn->translateContents($cfields, '#__vikbooking_custfields');
 			foreach ($cfields as $cf) {
 				if (intval($cf['required']) == 1 && $cf['type'] != 'separator' && $cf['type'] != 'state') {
-					$tmpcfval = VikRequest::getString('vbf' . $cf['id'], '', 'request');
+					$tmpcfval = strip_tags(VikRequest::getString('vbf' . $cf['id'], '', 'request'));
 					if (!strlen(str_replace(' ', '', trim($tmpcfval)))) {
 						$suffdata = false;
 						break;
@@ -301,7 +301,7 @@ class VikBookingController extends JControllerVikBooking
 			$arrcfields = [];
 			$emailwasfound = false;
 			foreach ($cfields as $cf) {
-				$user_inp_val = VikRequest::getString('vbf' . $cf['id'], '', 'request');
+				$user_inp_val = strip_tags(VikRequest::getString('vbf' . $cf['id'], '', 'request'));
 				if (intval($cf['isemail']) == 1 && $emailwasfound == false) {
 					$useremail = trim($user_inp_val);
 					if (VikBooking::validEmail($useremail)) {
@@ -2692,8 +2692,8 @@ class VikBookingController extends JControllerVikBooking
 			exit;
 		}
 		//check if the signature has been submitted
-		$signature_data = '';
 		$cont_type = '';
+		$signature_data = '';
 		if (!empty($psignature)) {
 			/**
 			 * Implemented safe filtering of base64-encoded signature image
@@ -2702,8 +2702,13 @@ class VikBookingController extends JControllerVikBooking
 			 * @since 	1.15.1 (J) - 1.5.4 (WP)
 			 */
 			if (preg_match("/^data:image\/(png|jpe?g|svg);base64,([A-Za-z0-9\/=+]+)$/", $psignature, $safe_match)) {
-				$signature_data = base64_decode($safe_match[2]);
-				$cont_type = $safe_match[1];
+				/**
+				 * Validate and sanitize signature image data for the accepted PNG, JPG, SVG formats.
+				 * 
+				 * @since   1.18.21 (J) - 1.8.21 (WP)
+				 */
+				$cont_type = (string) $safe_match[1];
+				$signature_data = VikBooking::sanitizeImageBytes((string) base64_decode($safe_match[2]), $cont_type);
 			}
 		}
 		$ret_link = JRoute::rewrite('index.php?option=com_vikbooking&task=signature&sid='.$row['sid'].'&ts='.$row['ts'].(!empty($pitemid) ? '&Itemid='.$pitemid : '').($ptmpl == 'component' ? '&tmpl=component' : ''), false);
@@ -4694,6 +4699,12 @@ class VikBookingController extends JControllerVikBooking
 					$guest_extras['city'] = $info_val;
 					$res_custdata[JText::translate('ORDER_CITY')] = $info_val;
 				} else {
+					// sanitize key value
+					$info_type = preg_replace('/[^\p{L}0-9\_\-]+/u', '', $info_type);
+					if (!$info_type) {
+						// reject invalid field
+						continue;
+					}
 					// we treat this as a custom data field
 					$guest_custom[$info_type] = $info_val;
 					// inject reservation custdata string for this value
@@ -4708,7 +4719,7 @@ class VikBookingController extends JControllerVikBooking
 		}
 
 		// validate fields
-		if (!count($res_custdata)) {
+		if (!$res_custdata) {
 			// we received no filled information
 			VBOHttpDocument::getInstance()->close(400, JText::translate('VBINCONGRDATA'));
 		}

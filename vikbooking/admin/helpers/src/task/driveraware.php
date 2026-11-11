@@ -694,8 +694,10 @@ abstract class VBOTaskDriveraware implements VBOTaskDriverinterface
 
                     /**
                      * Trigger event to allow third-party plugins to manipulate the task payload.
+                     * 
+                     * @since   1.18.21 (J) - 1.8.21 (WP) added extra event arguments ($task, $booking, $options were available).
                      */
-                    VBOFactory::getPlatform()->getDispatcher()->trigger('onBeforeScheduleBookingConfirmationTask', [&$task, $booking, $options]);
+                    VBOFactory::getPlatform()->getDispatcher()->trigger('onBeforeScheduleBookingConfirmationTask', [&$task, $booking, $options, $listing, $schedule, $info, $scheduleCounter]);
 
                     // store the task record
                     $taskId = $model->save($task);

@@ -366,7 +366,7 @@ if ($ord['status'] == 'confirmed') {
 			<span class="vbvordudatatitle"><?php echo JText::translate('VBPERSDETS'); ?></span>
 			<div class="vbo-bookingdet-custdata">
 			<?php
-			$custdata_parts = explode("\n", $ord['custdata']);
+			$custdata_parts = explode("\n", (string) $ord['custdata']);
 			if (count($custdata_parts) > 2 && strpos($custdata_parts[0], ':') !== false && strpos($custdata_parts[1], ':') !== false) {
 				//attempt to format labels and values
 				foreach ($custdata_parts as $custdet) {
@@ -388,12 +388,12 @@ if ($ord['status'] == 'confirmed') {
 					<?php
 					if (strlen((string)$custd_lbl)) {
 						?>
-					<span class="vbo-bookingdet-userdetail-lbl"><?php echo VikBooking::tnCustomerRawDataLabel($custd_lbl); ?></span>
+					<span class="vbo-bookingdet-userdetail-lbl"><?php echo JHtml::fetch('esc_html', VikBooking::tnCustomerRawDataLabel($custd_lbl)); ?></span>
 						<?php
 					}
 					if (strlen((string)$custd_val)) {
 						?>
-					<span class="vbo-bookingdet-userdetail-val"><?php echo $custd_val; ?></span>
+					<span class="vbo-bookingdet-userdetail-val"><?php echo JHtml::fetch('esc_html', $custd_val); ?></span>
 						<?php
 					}
 					?>
@@ -401,7 +401,7 @@ if ($ord['status'] == 'confirmed') {
 					<?php
 				}
 			} else {
-				echo nl2br($ord['custdata']);
+				echo nl2br(JHtml::fetch('esc_html', $ord['custdata']));
 			}
 			?>
 			</div>
@@ -409,6 +409,7 @@ if ($ord['status'] == 'confirmed') {
 	<?php
 	// booking modification, cancellation, pre check-in or modification request (confirmed status only)
 	$precheckin = VikBooking::precheckinEnabled();
+	$precheckin_link = null;
 	if ($precheckin) {
 		// make sure the limit of days in advance is reflected
 		$precheckin_mind = VikBooking::precheckinMinOffset();
@@ -460,11 +461,12 @@ if ($ord['status'] == 'confirmed') {
 			}
 			if ($precheckin) {
 				$start_itemid = VikBooking::findProperItemIdType(['booking', 'vikbooking']);
+				$precheckin_link = JRoute::rewrite('index.php?option=com_vikbooking&view=precheckin&sid='.(!empty($ord['idorderota']) && !empty($ord['channel']) ? $ord['idorderota'] : $ord['sid']).'&ts='.$ord['ts'].(!empty($pitemid) ? '&Itemid='.$pitemid : (!empty($start_itemid) ? '&Itemid='.$start_itemid : '')));
 				?>
 				<div class="vbo-booking-mod-container">
 					<div class="vbo-booking-mod-inner">
 						<div class="vbo-booking-mod-cmd vbo-booking-precheckin-cmd">
-							<a href="<?php echo JRoute::rewrite('index.php?option=com_vikbooking&view=precheckin&sid='.(!empty($ord['idorderota']) && !empty($ord['channel']) ? $ord['idorderota'] : $ord['sid']).'&ts='.$ord['ts'].(!empty($pitemid) ? '&Itemid='.$pitemid : (!empty($start_itemid) ? '&Itemid='.$start_itemid : ''))); ?>"><?php VikBookingIcons::e('users'); ?> <?php echo JText::translate('VBOPRECHECKIN'); ?></a>
+							<a href="<?php echo $precheckin_link; ?>"><?php VikBookingIcons::e('users'); ?> <?php echo JText::translate('VBOPRECHECKIN'); ?></a>
 						</div>
 					</div>
 				</div>
@@ -687,31 +689,81 @@ foreach ($orderrooms as $kor => $or) {
 	}
 
 	/**
-	 * Access room-level check-in instructions, required to eventually
+	 * Access room-level (or DAC device) check-in instructions, required to eventually
 	 * display any previously created passcode through Door Access Control.
 	 * 
 	 * @since 	1.18.12 (J) - 1.8.12 (WP)
+	 * @since 	1.18.21 (J) - 1.8.21 (WP) added support to future instructions and DAC device instructions.
 	 */
 	$listing_checkin_instructions = VikBooking::getRoomParam('instructions', $listing_params);
-	if ($listing_checkin_instructions && $registry && $ord['status'] == 'confirmed' && $ord['checkout'] > time()) {
+	if ($registry && $ord['status'] == 'confirmed' && $ord['checkout'] > time()) {
 		// attempt to obtain the door access control passcode details
 		try {
             // obtain the passcode details for this booking
             $passcodeDetails = VBOFactory::getDoorAccessControl()->getBookingDevicePasscodes($registry);
+            // extract non-empty smart lock instructions from affected devices
+            $smartlockInstructions = array_filter(array_map(function($passcodeDetail) {
+            	return $passcodeDetail['instructions'] ?? null;
+            }, $passcodeDetails));
+            // obtain the future eligible passcode generation types
+            $futurePasscodeGenerations = !$passcodeDetails ? VBOFactory::getDoorAccessControl()->willBookingHavePasscodes($registry) : [];
+            // accept also non-homogenous and unique passcode generation type configurations
+            $futurePasscodeGenerations = array_values(array_unique($futurePasscodeGenerations));
         } catch (Exception $e) {
             // do nothing on error
             $passcodeDetails = null;
+            $smartlockInstructions = [];
+            $futurePasscodeGenerations = [];
         }
-		?>
-		<div class="vbo-booking-room-checkin-instr">
+
+        // display data only when instructions are available (listing or device level)
+        if (($listing_checkin_instructions || $smartlockInstructions) && ($passcodeDetails || $futurePasscodeGenerations)) {
+        	?>
+        <div class="vbo-booking-room-checkin-instr">
 			<div class="vbo-booking-room-instructions">
 				<h4><?php echo JText::translate('VBO_CHECKIN_INSTRUCTIONS'); ?></h4>
-				<div><?php echo strpos($listing_checkin_instructions, '<') === false ? nl2br($listing_checkin_instructions) : $listing_checkin_instructions; ?></div>
+			<?php
+			if ($passcodeDetails) {
+				// display the configured listing and/or device(s) check-in instructions
+				if ($listing_checkin_instructions) {
+					?>
+				<div class="vbo-booking-room-checkin-instr-elem"><?php echo strpos($listing_checkin_instructions, '<') === false ? nl2br($listing_checkin_instructions) : $listing_checkin_instructions; ?></div>
+					<?php
+				}
+				foreach ($smartlockInstructions as $smartlockInstruction) {
+					?>
+				<div class="vbo-booking-room-checkin-instr-elem"><?php echo strpos($smartlockInstruction, '<') === false ? nl2br($smartlockInstruction) : $smartlockInstruction; ?></div>
+					<?php
+				}
+			} elseif ($futurePasscodeGenerations) {
+				// display how passcodes will be generated
+				foreach ($futurePasscodeGenerations as $passcodeGenerationType) {
+					if (!strcasecmp($passcodeGenerationType, 'precheckin') && $precheckin_link) {
+						// inform the guest that pre-check-in must be completed
+						?>
+				<div class="vbo-booking-room-checkin-instr-elem vbo-booking-room-checkin-instr-future">
+					<span><?php echo JText::translate('VBO_PASSCODES_PRECHECKIN_REQUIRED'); ?></span>
+					<div>
+						<a class="btn vbo-pref-color-btn" href="<?php echo $precheckin_link; ?>"><?php echo JText::translate('VBOPRECHECKIN'); ?></a>
+					</div>
+				</div>
+						<?php
+					} elseif (!strcasecmp($passcodeGenerationType, 'precheckin')) {
+						// inform the guest that before check-in date time passcodes will be available
+						?>
+				<div class="vbo-booking-room-checkin-instr-elem vbo-booking-room-checkin-instr-future">
+					<span><?php echo JText::translate('VBO_PASSCODES_CHECKINTIME_REQUIRED'); ?></span>
+				</div>
+						<?php
+					}
+				}
+			}
+			?>
 			</div>
-		<?php
-		if ($passcodeDetails) {
-			// count passcodes
-			$totPasscodes = count($passcodeDetails);
+			<?php
+			if ($passcodeDetails) {
+				// count passcodes
+				$totPasscodes = count($passcodeDetails);
 			?>
 			<div class="vbo-booking-room-dac">
 				<h4><?php echo JText::translate('VBO_ACCESS_CODE'); ?></h4>
@@ -739,10 +791,30 @@ foreach ($orderrooms as $kor => $or) {
 				</div>
 			</div>
 			<?php
-		}
-		?>
+			} elseif ($futurePasscodeGenerations) {
+				// display "not yet available" section
+				?>
+			<div class="vbo-booking-room-dac">
+				<h4><?php echo JText::translate('VBO_ACCESS_CODE'); ?></h4>
+				<div class="vbo-booking-dac-access-pending">
+					<span class="vbo-booking-dac-access-pending__icon" aria-hidden="true">
+						<?php VikBookingIcons::e('lock'); ?>
+					</span>
+
+					<span class="vbo-booking-dac-access-pending__placeholder" aria-hidden="true">
+						<span></span>
+						<span></span>
+					</span>
+
+					<span class="vbo-booking-dac-access-pending__label"><?php echo JText::translate('VBO_NOT_AV_YET'); ?></span>
+				</div>
+			</div>
+				<?php
+			}
+			?>
 		</div>
-		<?php
+        	<?php
+        }
 	}
 	?>
 

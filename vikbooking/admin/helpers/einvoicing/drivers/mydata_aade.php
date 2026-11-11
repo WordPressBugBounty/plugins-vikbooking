@@ -3007,13 +3007,12 @@ class VikBookingEInvoicingMydataAade extends VikBookingEInvoicing
 			return false;
 		}
 
-		if (VBOPlatformDetection::isWordPress()) {
-			/**
-			 * @wponly - trigger files mirroring
-			 */
-			VikBookingLoader::import('update.manager');
-			VikBookingUpdateManager::triggerUploadBackup($pathpdf);
-		}
+		/**
+		 * Handle generated guest media file.
+		 * 
+		 * @since 	1.18.21 (J) - 1.8.21 (WP)
+		 */
+		(new VBOModelMediafiles)->moveMediaFile($pathpdf);
 
 		// set the PDF file name at last
 		$env_fee_data['transmission']['pdf'] = $pdffname;
@@ -3952,9 +3951,9 @@ XML;
 
 			}
 			$pdfpath = VBO_SITE_PATH . DIRECTORY_SEPARATOR . 'helpers' . DIRECTORY_SEPARATOR . 'invoices' . DIRECTORY_SEPARATOR . 'generated' . DIRECTORY_SEPARATOR . $pdfname;
-			if (!empty($pdfname) && is_file($pdfpath)) {
-				$pdfremoved = true;
-				@unlink($pdfpath);
+			if (!empty($pdfname)) {
+				// delete invoice file
+				$pdfremoved = (bool) (new VBOModelMediafiles)->deleteMediaFile($pdfpath);
 			}
 		}
 

@@ -1,8 +1,8 @@
 msgid ""
 msgstr ""
 "Project-Id-Version: VikBooking\n"
-"POT-Creation-Date: 2026-10-26 14:52+0100\n"
-"PO-Revision-Date: 2026-10-26 14:53+0100\n"
+"POT-Creation-Date: 2026-11-11 11:33+0100\n"
+"PO-Revision-Date: 2026-11-11 11:35+0100\n"
 "Last-Translator: \n"
 "Language-Team: extensionsforjoomla.com\n"
 "Language: it_IT\n"
@@ -13159,7 +13159,7 @@ msgid "View Inquiry"
 msgstr "Visualizza richiesta"
 
 #. TRANSLATORS: i.e. Inquiry - John
-#: libraries/language/admin.php:8553
+#: libraries/language/admin.php:8553 libraries/language/site.php:2595
 #, php-format
 msgctxt "i.e. Inquiry - John"
 msgid "Inquiry - %s"
@@ -13525,6 +13525,37 @@ msgstr "Verifica manuale"
 #: libraries/language/admin.php:8790
 msgid "GPS verification"
 msgstr "Verifica GPS"
+
+#: libraries/language/admin.php:8793
+msgid "Guests media files above web-root"
+msgstr "File media degli ospiti sopra la web-root"
+
+#: libraries/language/admin.php:8796
+msgid ""
+"If enabled, guests related media files (such as invoices or check-in "
+"documents) will be stored on a directory above the web-root for security "
+"reasons (if writeable)."
+msgstr ""
+"Se abilitato, file media contenenti informazioni degli ospiti (come fatture "
+"o documenti di check-in) verranno salvati in un percorso sopra alla web-root "
+"(se scrivibile) per motivi di sicurezza."
+
+#: libraries/language/admin.php:8799
+msgid "Directory above web-root is not writeable. Please contact your hosting."
+msgstr ""
+"La directory sopra la web-root non è scrivibile. Contatta il tuo hosting."
+
+#: libraries/language/admin.php:8802
+msgid "Booking details link expiration"
+msgstr "Scadenza del link dettagli della prenotazione"
+
+#: libraries/language/admin.php:8805
+msgid ""
+"Choose how many days after check-out guests can access their booking details "
+"through the public link."
+msgstr ""
+"Scegli per quanti giorni dopo il check-out gli ospiti possono accedere ai "
+"dettagli della prenotazione tramite il link pubblico."
 
 #: libraries/language/adminsys.php:45
 msgid "Vik Booking"
@@ -16484,6 +16515,30 @@ msgstr "Codice di accesso"
 #, php-format
 msgid "Minimum advance booking notice is %s"
 msgstr "Il preavviso minimo per le prenotazioni è di %s"
+
+#: libraries/language/site.php:2598
+msgid ""
+"Your check-in instructions and access codes will be available after you "
+"complete pre-check-in."
+msgstr ""
+"Le istruzioni per il check-in ed i codici di accesso saranno disponibili "
+"dopo aver completato il pre-check-in."
+
+#: libraries/language/site.php:2601
+msgid ""
+"Your check-in instructions and access codes will be available a few hours "
+"before check-in time."
+msgstr ""
+"Le istruzioni per il check-in ed i codici di accesso saranno disponibili "
+"poche ore prima dell’orario di check-in."
+
+#: libraries/language/site.php:2604
+msgid "Not available yet"
+msgstr "Non ancora disponibile"
+
+#: libraries/language/site.php:2607
+msgid "Your booking link has expired."
+msgstr "Il link alla tua prenotazione è scaduto."
 
 #: libraries/language/system.php:46
 msgid "Error"

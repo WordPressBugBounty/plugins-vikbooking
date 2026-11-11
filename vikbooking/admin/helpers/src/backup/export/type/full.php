@@ -197,6 +197,33 @@ class VBOBackupExportTypeFull implements VBOBackupExportType
 			];
 		}
 
+		/**
+		 * Include directories above web-root for guest media files.
+		 * 
+		 * @since 	1.18.21 (J) - 1.8.21 (WP)
+		 */
+		$guestMediaFilesModel = new VBOModelMediafiles;
+		$aboveWebRootPath = $guestMediaFilesModel->getAboveRootMediaPath();
+		foreach ($guestMediaFilesModel->getFileDirectories() as $mediaId => $mediaDir)
+		{
+			if (!$aboveWebRootPath || !isset($folders[$mediaId]))
+			{
+				// ignore directory
+				continue;
+			}
+
+			// clone under web-root instruction
+			$folderKey = sprintf('%s_awr', $mediaId);
+			$folder = $folders[$mediaId];
+
+			// overwrite folder source path
+			$folder['source'] = JPath::clean($aboveWebRootPath . '/' . $mediaId);
+
+			// set new folder in list
+			$folders[$folderKey] = $folder;
+		}
+
+		// return the associative list of folders to export
 		return $folders;
 	}
 
@@ -219,6 +246,8 @@ class VBOBackupExportTypeFull implements VBOBackupExportType
 				'licensekey',
 				'licenseval',
 				'licensehash',
+				'media_above_root',
+				'media_above_root_path',
 			],
 			'vikchannelmanager' => [
 				'version',
@@ -246,26 +275,34 @@ class VBOBackupExportTypeFull implements VBOBackupExportType
 				$q->where($dbo->qn('param') . ' NOT IN (' . implode(',', array_map([$dbo, 'q'], $exclude)) . ')');
 			}
 
+			// iterate all settings
 			$dbo->setQuery($q);
-			$dbo->execute();
-
-			if ($dbo->getNumRows())
+			foreach ($dbo->loadObjectList() as $row)
 			{
-				// iterate all settings
-				foreach ($dbo->loadObjectList() as $row)
-				{
-					// clear update
-					$update->clear('set')->clear('where');
-					// define value to set
-					$update->set($dbo->qn('setting') . ' = ' . $dbo->q($row->setting));
-					// define parameter to update
-					$update->where($dbo->qn('param') . ' = ' . $dbo->q($row->param));
+				// clear update
+				$update->clear('set')->clear('where');
+				// define value to set
+				$update->set($dbo->qn('setting') . ' = ' . $dbo->q($row->setting));
+				// define parameter to update
+				$update->where($dbo->qn('param') . ' = ' . $dbo->q($row->param));
 
-					$sql[] = (string) $update;
-				}
+				$sql[] = (string) $update;
 			}
 		}
 
+		/**
+		 * Always disable guest media files above web-root during import.
+		 * When the setting will be re-enabled, guest media files will be
+		 * eventually moved to the newly computed above web-root path.
+		 * 
+		 * @since 	1.18.21 (J) - 1.8.21 (WP)
+		 */
+		$sql[] = (string) $dbo->getQuery(true)
+			->update($dbo->qn('#__vikbooking_config'))
+			->set($dbo->qn('setting') . ' = 0')
+			->where($dbo->qn('param') . ' = ' . $dbo->q('media_above_root'));
+
+		// return the list of queries to execute
 		return $sql;
 	}
 }

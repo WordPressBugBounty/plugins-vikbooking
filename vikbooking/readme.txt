@@ -3,7 +3,7 @@ Contributors: e4jvikwp
 Tags: hotel booking, booking engine, channel manager, hotel, reservations
 Requires at least: 4.7
 Tested up to: 7.1
-Stable tag: 1.8.20
+Stable tag: 1.8.21
 Requires PHP: 7.4.0
 License: GPLv2 or later
 License URI: https://www.gnu.org/licenses/gpl-2.0.html
@@ -131,6 +131,22 @@ Vik Booking is the Booking Engine and PMS plugin, it can work alone on any exist
 
 == Changelog ==
 
+= 1.8.21 =
+*Release date - 11 November 2026*
+
+* Core reservations model improvements.
+* Updated task manager hook signature upon scheduling booking confirmation tasks.
+* Various improvements to the PMS reports framework.
+* New configuration setting "booking details link expiration days".
+* Front-end booking details page door access codes "not yet available" message.
+* Booking device passcodes hook for manipulating generated door codes.
+* New booking details SID default format with dedicated hook for adopting a custom format.
+* New transient tokens model.
+* New configuration setting for keeping certain guests related media files above the web-root directory.
+* SVG and images sanitising techniques.
+* Various CSRF and capability checks added.
+* Various fixes and value escapings applied.
+
 = 1.8.20 =
 *Release date - 27 October 2026*
 
@@ -194,14 +210,6 @@ Vik Booking is the Booking Engine and PMS plugin, it can work alone on any exist
 *Release date - 16 July 2026*
 
 * Minor task manager improvements for OTA booking alterations.
-* Multiple low-severity security fixes for CSRF and XSS prevention.
-
-= 1.8.13 =
-*Release date - 30 June 2026*
-
-* New PMS Report "Bookings".
-* Improvements to RMS Occupancy Pace report data collection.
-* Outdated Channel Manager versions detection.
 * Multiple low-severity security fixes for CSRF and XSS prevention.
 
 = Earlier versions =

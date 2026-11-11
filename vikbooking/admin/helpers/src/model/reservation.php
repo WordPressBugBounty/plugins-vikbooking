@@ -450,6 +450,98 @@ class VBOModelReservation extends JObject
     }
 
     /**
+     * Basic reservation-record loading implementation.
+     *
+     * @param   mixed  $pk   An optional primary key value to load the row by, or an array of fields to match.
+     *                       If not set the instance property value is used.
+     *
+     * @return  ?object      The record object on success, null otherwise.
+     * 
+     * @since   1.18.21 (J) - 1.8.21 (WP)
+     */
+    public function getItem($pk)
+    {
+        $db = JFactory::getDbo();
+
+        $query = $db->getQuery(true)
+            ->select('*')
+            ->from($db->qn('#__vikbooking_orders'));
+
+        if (is_array($pk)) {
+            foreach ($pk as $column => $value) {
+                $query->where($db->qn($column) . ' = ' . $db->q($value));
+            }
+        } else {
+            $query->where($db->qn('id') . ' = ' . (int) $pk);
+        }
+
+        $db->setQuery($query, 0, 1);
+
+        return $db->loadObject();
+    }
+
+    /**
+     * Reservation records loading implementation.
+     *
+     * @param   array   $clauses    List of associative columns to fetch
+     *                              (column => [operator, value] or column => value)
+     * @param   int     $start      Query limit start.
+     * @param   int     $lim        Query limit value.
+     * @param   array   $cols       Optional list of columns to fetch.
+     * @param   array   $ordering   Optional associative list of ordering columns.
+     *
+     * @return  array               List of record objects.
+     * 
+     * @since   1.18.21 (J) - 1.8.21 (WP)
+     */
+    public function getItems(array $clauses = [], int $start = 0, int $lim = 0, array $cols = [], array $ordering = [])
+    {
+        $db = JFactory::getDbo();
+
+        $q = $db->getQuery(true);
+
+        if (!$cols) {
+            $q->select('*');
+        } else {
+            $q->select(array_map([$db, 'qn'], $cols));
+        }
+
+        $q->from($db->qn('#__vikbooking_orders'));
+
+        foreach ($clauses as $column => $data) {
+            if (!is_array($data)) {
+                // convert structure
+                $data = ['value' => $data];
+            }
+
+            if (is_null($data['value'])) {
+                $q->where($db->qn($column) . ' IS NULL');
+            } else {
+                $q->where($db->qn($column) . ' ' . ($data['operator'] ?? '=') . ' ' . $db->q($data['value']));
+            }
+        }
+
+        if ($ordering) {
+            // sort by given columns
+            foreach ($ordering as $orderColumn => $orderSort) {
+                if (!is_string($orderSort)) {
+                    continue;
+                }
+
+                // set ordering column
+                $q->order($db->qn($orderColumn) . ' ' . (!strcasecmp($orderSort, 'ASC') ? 'ASC' : 'DESC'));
+            }
+        } else {
+            // default ordering column
+            $q->order($db->qn('id') . ' ASC');
+        }
+
+        $db->setQuery($q, $start, $lim);
+
+        return $db->loadObjectList();
+    }
+
+    /**
      * Runs before a reservation is created or updated.
      * 
      * @param   ?int    $bookingId  Optional reservation ID being updated.
@@ -3013,6 +3105,11 @@ class VBOModelReservation extends JObject
         $address      = !empty($inj_customer['address']) ? $inj_customer['address'] : '';
         $city         = !empty($inj_customer['city']) ? $inj_customer['city'] : '';
         $zip          = !empty($inj_customer['zip']) ? $inj_customer['zip'] : '';
+        $company      = !empty($inj_customer['company']) ? $inj_customer['company'] : '';
+        $vat          = !empty($inj_customer['vat']) ? $inj_customer['vat'] : '';
+        $fisccode     = !empty($inj_customer['fisccode']) ? $inj_customer['fisccode'] : '';
+        $pec          = !empty($inj_customer['pec']) ? $inj_customer['pec'] : '';
+        $recipcode    = !empty($inj_customer['recipcode']) ? $inj_customer['recipcode'] : '';
 
         // custom fields
         $q = "SELECT * FROM `#__vikbooking_custfields` ORDER BY `ordering` ASC;";
@@ -3045,29 +3142,62 @@ class VBOModelReservation extends JObject
             }
         }
 
-        if (!empty($gender) && in_array(strtoupper((string) $gender), ['M', 'F'])) {
+        if (!empty($gender) && in_array(strtoupper(substr((string) $gender, 0, 1)), ['M', 'F'])) {
             // inject the customer gender value
-            $customer_extrainfo['gender'] = strtoupper($gender);
+            $customer_extrainfo['gender'] = strtoupper(substr((string) $gender, 0, 1));
         }
 
         if (!empty($address)) {
             // inject extra info
             $customer_extrainfo['address'] = strlen((string) $address) > 200 ? substr($address, 0, 200) : $address;
+            $customer_extrainfo['address'] = preg_replace('/[^\p{L}\p{N}\s,.\'\/-]/u', '', $customer_extrainfo['address']);
         }
 
         if (!empty($city)) {
             // inject extra info
             $customer_extrainfo['city'] = strlen((string) $city) > 50 ? substr($city, 0, 50) : $city;
+            $customer_extrainfo['city'] = preg_replace('/[^\p{L}\s\'.-]/u', '', $customer_extrainfo['city']);
         }
 
         if (!empty($zip)) {
             // inject extra info
             $customer_extrainfo['zip'] = strlen((string) $zip) > 10 ? substr($zip, 0, 10) : $zip;
+            $customer_extrainfo['zip'] = preg_replace('/[^\p{L}\p{N}\s-]/u', '', $customer_extrainfo['zip']);
+        }
+
+        if (!empty($company)) {
+            // inject extra info
+            $customer_extrainfo['company'] = strlen((string) $company) > 100 ? substr($company, 0, 100) : $company;
+            $customer_extrainfo['company'] = preg_replace('/[^\p{L}\p{N}\s,.\'&()\/-]/u', '', $customer_extrainfo['company']);
+        }
+
+        if (!empty($vat)) {
+            // inject extra info
+            $customer_extrainfo['vat'] = strlen((string) $vat) > 60 ? substr($vat, 0, 60) : $vat;
+            $customer_extrainfo['vat'] = preg_replace('/[^\p{L}\p{N}\s-]/u', '', $customer_extrainfo['vat']);
+        }
+
+        if (!empty($fisccode)) {
+            // inject extra info
+            $customer_extrainfo['fisccode'] = strlen((string) $fisccode) > 32 ? substr($fisccode, 0, 32) : $fisccode;
+            $customer_extrainfo['fisccode'] = preg_replace('/[^\p{L}\p{N}\s-]/u', '', $customer_extrainfo['fisccode']);
+        }
+
+        if (!empty($pec)) {
+            // inject extra info
+            $customer_extrainfo['pec'] = strlen((string) $pec) > 100 ? substr($pec, 0, 100) : $pec;
+            $customer_extrainfo['pec'] = VikBooking::validEmail($customer_extrainfo['pec']) ? $customer_extrainfo['pec'] : null;
+        }
+
+        if (!empty($recipcode)) {
+            // inject extra info
+            $customer_extrainfo['recipcode'] = strlen((string) $recipcode) > 60 ? substr($recipcode, 0, 60) : $recipcode;
+            $customer_extrainfo['recipcode'] = preg_replace('/[^\p{L}\p{N}\s-]/u', '', $customer_extrainfo['recipcode']);
         }
 
         $cpin = VikBooking::getCPinInstance();
         $cpin->is_admin = true;
-        $cpin->setCustomerExtraInfo($customer_extrainfo);
+        $cpin->setCustomerExtraInfo(array_filter($customer_extrainfo));
         $cpin->saveCustomerDetails($first_name, $last_name, $email, $phone, $country, $customer_cfields);
 
         $customer_id = $cpin->getNewCustomerId();
@@ -3374,11 +3504,12 @@ class VBOModelReservation extends JObject
 
         // forced booking reason, status validation and additional data
         $forced_reason  = $this->get('forced_reason', '');
-        $valid_statuses = ['confirmed', 'standby'];
+        $valid_statuses = ['confirmed', 'standby', 'cancelled'];
         $status         = in_array($status, $valid_statuses) ? $status : 'confirmed';
         $paymentmeth    = $this->get('id_payment', '');
         $auto_paymeth   = (bool) $this->get('auto_payment_method', false);
         $set_total      = (float) $this->get('_total', 0);
+        $set_total_paid = (float) $this->get('_total_paid', 0);
         $set_taxes      = (float) $this->get('_total_tax', 0);
         $set_city_tax   = (float) $this->get('_total_city_tax', 0);
         $set_fees       = (float) $this->get('_total_fees', 0);
@@ -3556,6 +3687,7 @@ class VBOModelReservation extends JObject
         $booking->checkout   = $checkout_ts;
         $booking->custmail   = $customer_email;
         $booking->sid        = $sid;
+        $booking->totpaid    = $set_total_paid ?: null;
         $booking->idpayment  = $paymentmeth;
         $booking->ujid       = (int)$store_ujid;
         $booking->roomsnum   = $totalrooms;
@@ -3927,7 +4059,8 @@ class VBOModelReservation extends JObject
             $history_obj->store('NB', trim($caller_id . $forced_reason));
         }
 
-        if ($status == 'confirmed' || ($status == 'standby' && class_exists('VCMRequestAvailability'))) {
+        // determine if the OTA synchronization should take place for the newly created booking
+        if ($this->get('skip_ota_sync', null) !== true && ($status == 'confirmed' || ($status == 'standby' && class_exists('VCMRequestAvailability')))) {
             // Invoke Channel Manager
             $vcm_autosync = VikBooking::vcmAutoUpdate();
             if ($vcm_autosync > 0) {

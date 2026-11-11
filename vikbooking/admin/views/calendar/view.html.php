@@ -136,8 +136,14 @@ class VikBookingViewCalendar extends JViewVikBooking
 			}
 		}
 
+		// check if bookings can be created
+		$canCreateBooking = (JSession::checkToken() || JSession::checkToken('get')) && JFactory::getUser()->authorise('core.vbo.bookings', 'com_vikbooking');
+		if (!empty($pcheckindate) && !empty($pcheckoutdate) && !$canCreateBooking) {
+			VikError::raiseWarning('', JText::translate('JERROR_ALERTNOAUTHOR'));
+		}
+
 		// check if a new booking should be created
-		if (!empty($pcheckindate) && !empty($pcheckoutdate)) {
+		if (!empty($pcheckindate) && !empty($pcheckoutdate) && $canCreateBooking) {
 			// validate basic information submitted
 			$can_create_res = true;
 			if (!VikBooking::dateIsValid($pcheckindate) || !VikBooking::dateIsValid($pcheckoutdate)) {

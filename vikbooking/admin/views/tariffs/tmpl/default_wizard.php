@@ -52,6 +52,7 @@ $currencysymb = VikBooking::getCurrencySymb();
 				<input type="hidden" name="ddaysfrom" value="1" />
 				<input type="hidden" name="ddaysto" value="30" />
 				<input type="hidden" name="cid[]" value="<?php echo $this->roomrows['id']; ?>" />
+				<?php echo JHtml::fetch('form.token'); ?>
 			</form>
 		</div>
 	</div>

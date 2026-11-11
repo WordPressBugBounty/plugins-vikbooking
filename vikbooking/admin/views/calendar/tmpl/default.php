@@ -426,6 +426,7 @@ if (count($allc) > 1) {
 					<input type="hidden" name="task" value="calendar"/>
 					<input type="hidden" name="cid[]" value="<?php echo $room['id']; ?>"/>
 					<input type="hidden" name="option" value="com_vikbooking" />
+					<?php echo JHtml::fetch('form.token'); ?>
 				</form>
 			</div>
 		</fieldset>

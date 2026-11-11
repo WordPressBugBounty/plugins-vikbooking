@@ -5412,62 +5412,124 @@ class VikBooking
 		return $op;
 	}
 
-	public static function getSecretLink()
+	/**
+	 * Builds and returns a unique "secret" value
+	 * (SID) for a new reservation record.
+	 * 
+	 * @param 	bool 	$rotateFormat  Whether to force a random format.
+	 * 
+	 * @return 	string 	The computed secret value according to settings.
+	 * 
+	 * @since 	1.18.21 (J) - 1.8.21 (WP) added support for multiple and actionable SID value formats.
+	 */
+	public static function getSecretLink(bool $rotateFormat = false)
 	{
-		$dbo = JFactory::getDbo();
+		// list of known SID formats
+		$knownFormats = ['uuid', 'random_bytes', 'alnum', 'int', 'rotation'];
 
-		$sid = mt_rand();
+		// detect format to use
+		$defaultFormat = $knownFormats[0];
 
-		$q = "SELECT `sid` FROM `#__vikbooking_orders`;";
-		$dbo->setQuery($q);
-		$all = $dbo->loadAssocList();
-		if ($all) {
-			$list = [];
-			foreach ($all as $s) {
-				$list[] = $s['sid'];
-			}
-			if (in_array($sid, $list)) {
-				while(in_array($sid, $list)) {
-					$sid++;
-				}
-			}
+		// trigger event to allow third-party plugins to define the SID format
+		VBOFactory::getPlatform()->getDispatcher()->trigger('onDetectBookingSidFormat', [&$defaultFormat, $knownFormats]);
+
+		// determine final format to use
+		$defaultFormat = in_array($defaultFormat, $knownFormats) ? $defaultFormat : $knownFormats[0];
+
+		// detect random rotation format
+		if ($defaultFormat === 'rotation' || $rotateFormat) {
+			// apply a random known format
+			unset($knownFormats[array_search('rotation', $knownFormats)]);
+			shuffle($knownFormats);
+			$defaultFormat = $knownFormats[0];
 		}
 
-		return $sid;
+		// access the reservation model
+		$model = VBOModelReservation::getInstance();
+
+		do {
+			// generate the unique SID value
+			if ($defaultFormat === 'uuid') {
+				// random UUID v4 string of total 36 characters
+				$reservationSid = static::uuid();
+			} elseif ($defaultFormat === 'random_bytes') {
+				// random value computed from 8 bytes and converted into a 16 hex chars long string
+				$reservationSid = bin2hex(random_bytes(8));
+			} elseif ($defaultFormat === 'alnum') {
+				// random serial alphanumeric string of 12 chars
+				$reservationSid = static::getCPinInstance()->generateSerialCode(12, [
+					'abcdefghijklmnopqrstuvwxyz',
+					'123456789',
+				]);
+			} elseif ($defaultFormat === 'int') {
+				// legacy format ("int") for a random integer value not restricted to any minimum or maximum values
+				// the obtained string is ~10 digits long (by average)
+				$reservationSid = (string) mt_rand();
+			} else {
+				// random UUID v4 string of total 36 characters
+				$reservationSid = static::uuid();
+			}
+		} while ($model->getItem(['sid' => $reservationSid]));
+
+		// return the computed and unique SID value
+		return $reservationSid;
 	}
 
 	/**
-	 * Generates a confirmation number for the given booking.
-	 * Modified the way random string-numbers are obtained to
-	 * avoid any possible brute-force attempt.
+	 * Generates a unique confirmation number for the given booking ID.
+	 * Eventually updates the computed value.
 	 * 
-	 * @since 	1.15.1 (J) - 1.5.4 (WP)
+	 * @param 	int 	$bookingId 	The involved reservation record ID.
+	 * @param 	bool 	$update 	True to actually update the computed value.
+	 * 
+	 * @return 	string 	The computed, and eventually set, confirmation number.
+	 * 
+	 * @since 	1.18.21 (J) - 1.8.21 (WP) confirmation number format refactoring.
 	 */
-	public static function generateConfirmNumber($oid, $update = true)
+	public static function generateConfirmNumber(int $bookingId, bool $update = true)
 	{
-		$dbo = JFactory::getDbo();
+		// access the reservation model
+		$model = VBOModelReservation::getInstance();
 
-		$confirmnumb = date('y') . $oid;
-		for ($i = 0; $i < 8; $i++) {
-			$confirmnumb .= rand(0, 9);
-		}
+		do {
+			// generate a unique booking confirmation number
+			$confirmationNumber = static::getCPinInstance()->generateSerialCode(10, [
+				'ABCDEFGHJKLMNPQRSTUVWXYZ',
+				'123456789',
+			]);
+		} while ($model->getItem(['confirmnumber' => $confirmationNumber]));
 
 		if ($update) {
-			$q = "UPDATE `#__vikbooking_orders` SET `confirmnumber`=" . $dbo->quote($confirmnumb) . " WHERE `id`=" . (int)$oid . ";";
-			$dbo->setQuery($q);
-			$dbo->execute();
-		}
-
-		return $confirmnumb;
-	}
-
-	public static function buildCustData($arr, $sep) {
-		$cdata = "";
-		foreach ($arr as $k => $e) {
-			if (strlen($e)) {
-				$cdata .= (strlen($k) > 0 ? $k . ": " : "") . $e . $sep;
+			// set generated value on database record
+			$record = (object) [
+				'id'            => (int) $bookingId,
+				'confirmnumber' => $confirmationNumber,
+			];
+			try {
+				$dbo = JFactory::getDbo();
+				$dbo->updateObject('#__vikbooking_orders', $record, 'id');
+			} catch (Exception $e) {
+				// do nothing in case of query error
 			}
 		}
+
+		// return the computed and unique booking confirmation number
+		return $confirmationNumber;
+	}
+
+	public static function buildCustData(array $arr, ?string $sep = null)
+	{
+		$cdata = '';
+		$sep = $sep ?? '';
+
+		foreach ($arr as $k => $e) {
+			if (!is_string($e) || !strlen($e)) {
+				continue;
+			}
+			$k = preg_replace('/[^\p{L}0-9\_\- ]+/u', '', $k);
+			$cdata .= (strlen($k) ? $k . ": " : "") . trim(strip_tags($e)) . $sep;
+		}
+
 		return $cdata;
 	}
 
@@ -11167,13 +11229,12 @@ class VikBooking
 			return false;
 		}
 
-		if (VBOPlatformDetection::isWordPress()) {
-			/**
-			 * @wponly - trigger files mirroring
-			 */
-			VikBookingLoader::import('update.manager');
-			VikBookingUpdateManager::triggerUploadBackup($pathpdf);
-		}
+		/**
+		 * Handle generated guest media file.
+		 * 
+		 * @since 	1.18.21 (J) - 1.8.21 (WP)
+		 */
+		(new VBOModelMediafiles)->moveMediaFile($pathpdf);
 
 		// Booking History
 		self::getBookingHistoryInstance()->setBid($booking['id'])->store('BI', '#' . $invoice_num . $invoice_suff);
@@ -11352,13 +11413,12 @@ class VikBooking
 			return false;
 		}
 
-		if (VBOPlatformDetection::isWordPress()) {
-			/**
-			 * @wponly - trigger files mirroring
-			 */
-			VikBookingLoader::import('update.manager');
-			VikBookingUpdateManager::triggerUploadBackup($pathpdf);
-		}
+		/**
+		 * Handle generated guest media file.
+		 * 
+		 * @since 	1.18.21 (J) - 1.8.21 (WP)
+		 */
+		(new VBOModelMediafiles)->moveMediaFile($pathpdf);
 
 		// return the result of the generation of the PDF invoice
 		return true;
@@ -11382,8 +11442,8 @@ class VikBooking
 
 		$mail_text = empty($text) ? JText::translate('VBOEMAILINVOICEATTACHTXT') : $text;
 		$mail_subject = empty($subject) ? JText::translate('VBOEMAILINVOICEATTACHSUBJ') : $subject;
-		$invoice_file_path = VBO_SITE_PATH . DIRECTORY_SEPARATOR . "helpers" . DIRECTORY_SEPARATOR . "invoices" . DIRECTORY_SEPARATOR . "generated" . DIRECTORY_SEPARATOR . $invoice_data['file_name'];
-		if (!file_exists($invoice_file_path)) {
+		$invoice_file_path = (new VBOModelMediafiles)->buildInvoicePath($invoice_data['file_name']);
+		if (!is_file($invoice_file_path)) {
 			return false;
 		}
 
@@ -11769,6 +11829,19 @@ class VikBooking
 	public static function searchResultsTmpl()
 	{
 		return VBOFactory::getConfig()->get('searchrestmpl', 'classic');
+	}
+
+	/**
+	 * Returns the number of days after the check-out date for revoking the access
+	 * to the front-end booking details page. One month after check-out by default.
+	 * 
+	 * @return 	int 	Number of days after check-out date, 0 means disabled.
+	 * 
+	 * @since 	1.18.21 (J) - 1.8.21 (WP)
+	 */
+	public static function expiredBookingRevokeAccessDays()
+	{
+		return max(0, VBOFactory::getConfig()->getInt('exp_book_revoke_access_days', 30));
 	}
 
 	/**
@@ -12805,6 +12878,121 @@ class VikBooking
 
 		// make sure the regex ends with the delimiter found
 		return (bool) preg_match("/\\{$d}[gimsxU]*$/", $str);
+	}
+
+	/**
+	 * Validates the decoded bytes of an image (PNG/JPE?G) or SVG file. Returns the safe bytes string
+	 * to save or null if rejected. SVG files are re-built from an allow-list of elements and attributes.
+	 * 
+	 * @param    string  $bytes    The raw and decoded image bytes to validate and sanitize.
+	 * @param    string  $type     The image type to parse (PNG, JPG, JPEG, SVG).
+	 * @param    bool    $maxSize  Whether to enforce a validation for max 2MB of data.
+	 * 
+	 * @return   ?string           Safe bytes string to save on disk on null in case of rejection.
+	 * 
+	 * @since    1.18.21 (J) - 1.8.21 (WP)
+	 */
+	public static function sanitizeImageBytes(string $bytes, string $type, bool $maxSize = true)
+	{
+		// normalize given image type
+		$type = strtolower($type) === 'jpg' ? 'jpeg' : strtolower($type);
+
+		if ($bytes === '' || ($maxSize && strlen($bytes) > (2 * 1024 * 1024))) {
+			// do not proceed
+			return null;
+		}
+
+		if ($type === 'png' || $type === 'jpeg' || $type === 'gif' || $type === 'webp') {
+			$imageTypes = [
+				'png'  => IMAGETYPE_PNG,
+				'jpeg' => IMAGETYPE_JPEG,
+				'gif'  => IMAGETYPE_GIF,
+				'webp' => defined('IMAGETYPE_WEBP') ? IMAGETYPE_WEBP : 18,
+			];
+
+			// the bytes must be a real image of the declared type
+			$info = function_exists('getimagesizefromstring') ? @getimagesizefromstring($bytes) : null;
+			if (!$info || $info[2] !== $imageTypes[$type] || empty($info[0]) || empty($info[1])) {
+				return null;
+			}
+
+			// a GIF must have a valid header and end with the GIF trailer byte
+			if ($type === 'gif' && (!preg_match('/^GIF8[79]a/', $bytes) || substr($bytes, -1) !== "\x3B")) {
+				return null;
+			}
+
+			return $bytes;
+		}
+
+		if ($type !== 'svg' || !class_exists('DOMDocument') || preg_match('/<!(DOCTYPE|ENTITY)/i', $bytes)) {
+			// unsupported file content, or unable to parse an SVG file, reject it
+			return null;
+		}
+
+		// parse SVG file content and re-build it with accepted elements and attributes only
+
+		$allowedTags = ['svg', 'g', 'path', 'polyline', 'polygon', 'line', 'rect', 'circle', 'ellipse'];
+		$allowedAttrs = [
+			'viewBox', 'width', 'height', 'preserveAspectRatio', 'x', 'y', 'cx', 'cy', 'r', 'rx', 'ry', 'x1', 'y1', 'x2', 'y2',
+			'd', 'points', 'transform', 'fill', 'fill-opacity', 'fill-rule', 'opacity', 'stroke', 'stroke-width', 'stroke-opacity',
+			'stroke-linecap', 'stroke-linejoin', 'stroke-miterlimit', 'stroke-dasharray', 'stroke-dashoffset',
+		];
+		$svgNs = 'http://www.w3.org/2000/svg';
+
+		try {
+			// start SVG loading, parsing and re-building process
+			$prev = libxml_use_internal_errors(true);
+			$src = new DOMDocument();
+			$loaded = $src->loadXML($bytes, LIBXML_NONET | LIBXML_NOBLANKS);
+			libxml_clear_errors();
+			libxml_use_internal_errors($prev);
+
+			$root = $loaded ? $src->documentElement : null;
+			if (!$root || $root->localName !== 'svg' || $root->namespaceURI !== $svgNs) {
+				return null;
+			}
+
+			$out = new DOMDocument('1.0', 'UTF-8');
+			$copy = function (DOMElement $from, DOMNode $to, int $depth) use (&$copy, $out, $allowedTags, $allowedAttrs, $svgNs) {
+				if ($depth > 20) {
+					return;
+				}
+				foreach ($from->childNodes as $child) {
+					// text, comments, processing instructions, foreign elements and unknown tags are all dropped
+					if (!($child instanceof DOMElement) || $child->namespaceURI !== $svgNs || !in_array($child->localName, $allowedTags, true)) {
+						continue;
+					}
+					$el = $out->createElementNS($svgNs, $child->localName);
+					foreach ($child->attributes as $attr) {
+						if ($attr->namespaceURI || !in_array($attr->name, $allowedAttrs, true)) {
+							continue;
+						}
+						// plain presentation/geometry values only: no functions (url(), ...), no markup, no scripts
+						if (!preg_match('/^[\w\s.,#%()+\-]*$/u', $attr->value) || preg_match('/(url|expression|javascript|data)\s*\(?\s*:?/i', $attr->value)) {
+							continue;
+						}
+						$el->setAttribute($attr->name, $attr->value);
+					}
+					$to->appendChild($el);
+					$copy($child, $el, $depth + 1);
+				}
+			};
+
+			$newRoot = $out->createElementNS($svgNs, 'svg');
+			$out->appendChild($newRoot);
+			foreach ($root->attributes as $attr) {
+				if (!$attr->namespaceURI && in_array($attr->name, ['viewBox', 'width', 'height', 'preserveAspectRatio'], true) && preg_match('/^[\w\s.,%\-]*$/', $attr->value)) {
+					$newRoot->setAttribute($attr->name, $attr->value);
+				}
+			}
+			$copy($root, $newRoot, 0);
+		} catch (Throwable $e) {
+			// prevent errors for unsupported PHP native constants/classes, although already partially checked
+			// abort the process with a rejection
+			return null;
+		}
+
+		return $out->saveXML() ?: null;
 	}
 
 	/**

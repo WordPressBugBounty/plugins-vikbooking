@@ -723,6 +723,89 @@ final class VBODooraccessFactory
     }
 
     /**
+     * Tells whether the given booking will go through passcode generation.
+     * The method will NOT check if device passcodes were already generated.
+     * Useful to identify a booking that is not yet eligible for passcode generation.
+     * 
+     * @param   VBOBookingRegistry  $registry   The booking registry.
+     * 
+     * @return  array   List of eligible generation type enums, if any.
+     * 
+     * @since   1.18.21 (J) - 1.8.21 (WP)
+     */
+    public function willBookingHavePasscodes(VBOBookingRegistry $registry)
+    {
+        if (!$registry->isConfirmed()) {
+            // only confirmed bookings will get passcodes
+            return [];
+        }
+
+        // get the unique list of booked listing ids and subunits
+        $bookedListingSubunits = $registry->getBookedListingSubunits();
+
+        // check if the booking has pre-check-in values
+        $hasPreCheckIn = $registry->hasPreCheckedIn();
+
+        // pool of eligible generation type enumerations
+        $eligibleGenTypes = [];
+
+        // scan the eligible integrations for generating passcodes upon pre-checkin completed
+        // or before the check-in time (not at the time of booking)
+        foreach ($this->loadGeneratingIntegrations(['precheckin', 'checkin']) as $record) {
+            // get the integration provider
+            $integration = $this->getIntegrationProvider($record['provider_alias']);
+            if (!$integration) {
+                // unknown integration provider
+                continue;
+            }
+
+            // inject profile record within the integration provider
+            $integration->setProfileRecord($record);
+
+            // iterate all provider integration devices
+            foreach ($integration->getDevices() as $device) {
+                // get the listing-subunit pairs compatible with the current device
+                $deviceListingUnits = $device->intersectListingUnits($bookedListingSubunits);
+
+                if (!$deviceListingUnits) {
+                    // ignore device
+                    continue;
+                }
+
+                // ensure this booking was never processed before
+                if ($integration->getBookingAccessProcessed($registry->getID())) {
+                    // skip this booking as it was already processed
+                    continue;
+                }
+
+                if (($record['gentype'] ?? '') === 'precheckin' && !$hasPreCheckIn) {
+                    // this device will get a passcode generated once pre-check-in will be completed
+                    $eligibleGenTypes[] = 'precheckin';
+                    continue;
+                }
+
+                if (($record['gentype'] ?? '') === 'checkin') {
+                    // obtain generation period values
+                    list($genNumber, $genOperator) = $integration->getGenerationPeriodValues();
+
+                    // obtain expected generation deadline timestamp
+                    $deadlineTs = $genNumber > 0 ? strtotime(sprintf('-%d %s', $genNumber, ($genOperator === 'D' ? 'days' : 'hours')), $registry->getProperty('checkin', 0)) : $registry->getProperty('checkin', 0);
+                    // give the timestamp a grace period until the end of the targeted hour
+                    $deadlineTs = strtotime(date('Y-m-d H:59:59', $deadlineTs));
+
+                    if ($deadlineTs >= time()) {
+                        // this device will get a passcode when it's time to generate it, according to settings
+                        $eligibleGenTypes[] = 'checkin';
+                        continue;
+                    }
+                }
+            }
+        }
+
+        return $eligibleGenTypes;
+    }
+
+    /**
      * Attempts to return a list of associative arrays that include the active passcode string
      * value and the device information based on what was generated for a specific booking.
      * 
@@ -833,6 +916,15 @@ final class VBODooraccessFactory
             $devicePasscodesSignatures[$passcodeSignature] = ($devicePasscodesSignatures[$passcodeSignature] ?? 0) + 1;
         }
 
+        /**
+         * Trigger event to allow third-party plugins to manipulate the pool of devices and passcodes data found.
+         * Useful to adjust device information, instructions or passcodes format.
+         * 
+         * @since   1.18.21 (J) - 1.8.21 (WP)
+         */
+        VBOFactory::getPlatform()->getDispatcher()->trigger('onAfterGetBookingDevicePasscodes', [&$devicePasscodesPool, $registry]);
+
+        // return the list of devices and passcodes data found, if any
         return $devicePasscodesPool;
     }
 

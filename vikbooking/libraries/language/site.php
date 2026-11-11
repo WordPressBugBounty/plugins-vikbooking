@@ -2590,6 +2590,22 @@ class VikBookingLanguageSite implements JLanguageHandler
 			case 'VBOERRMINBOOKNOTICE':
 				$result = __('Minimum advance booking notice is %s', 'vikbooking');
 				break;
+			case 'VBO_CHAT_SESSION_SUMMARY':
+				// @TRANSLATORS: i.e. Inquiry - John
+				$result = _x('Inquiry - %s', 'i.e. Inquiry - John', 'vikbooking');
+				break;
+			case 'VBO_PASSCODES_PRECHECKIN_REQUIRED':
+				$result = __('Your check-in instructions and access codes will be available after you complete pre-check-in.', 'vikbooking');
+				break;
+			case 'VBO_PASSCODES_CHECKINTIME_REQUIRED':
+				$result = __('Your check-in instructions and access codes will be available a few hours before check-in time.', 'vikbooking');
+				break;
+			case 'VBO_NOT_AV_YET':
+				$result = __('Not available yet', 'vikbooking');
+				break;
+			case 'VBO_BOOKING_LINK_EXPIRED':
+				$result = __('Your booking link has expired.', 'vikbooking');
+				break;
 		}
 
 		return $result;

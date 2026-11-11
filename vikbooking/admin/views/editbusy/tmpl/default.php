@@ -341,7 +341,7 @@ jQuery(function() {
 		}
 	});
 
-	jQuery(".vbo-rswitcher-select").select2({placeholder: '<?php echo addslashes(JText::translate('VBSWITCHRWITH')); ?>'});
+	jQuery(".vbo-rswitcher-select").select2({placeholder: <?php echo json_encode(JText::translate('VBSWITCHRWITH')); ?>});
 
 	jQuery('.vb-cal-img, .vbo-caltrigger').click(function() {
 		var jdp = jQuery(this).prev('input.hasDatepicker');
@@ -405,7 +405,7 @@ function vboConfirmRmRoom(roid) {
 	if (!roid.length) {
 		return false;
 	}
-	if (confirm('<?php echo addslashes(JText::translate('VBOBOOKRMROOMCONFIRM')); ?>')) {
+	if (confirm(<?php echo json_encode(JText::translate('VBOBOOKRMROOMCONFIRM')); ?>)) {
 		document.getElementById('rm_room_oid').value = roid;
 		document.adminForm.task.value = 'updatebusy';
 		document.adminForm.submit();
@@ -670,7 +670,7 @@ function vboSearchExtraCost(elem) {
 							if ($some_disabled && !$optgr_enabled && $ar['avail']) {
 								$optgr_enabled = true;
 								?>
-							<optgroup label="<?php echo addslashes(JText::translate('VBPVIEWROOMSIX')); ?>">
+							<optgroup label="<?php echo JHtml::fetch('esc_attr', JText::translate('VBPVIEWROOMSIX')); ?>">
 								<?php
 							} elseif ($some_disabled && $optgr_enabled && !$ar['avail']) {
 								$optgr_enabled = false;
@@ -860,7 +860,7 @@ function vboSearchExtraCost(elem) {
 		<div class="vbo-bookingdet-innertop">
 			<div class="vbo-bookingdet-commands">
 				<div class="vbo-bookingdet-command">
-					<button type="button" class="btn btn-danger" onclick="if (confirm('<?php echo addslashes(JText::translate('VBDELCONFIRM')); ?>')){document.location.href='<?php echo $rmLink; ?>';}"><?php VikBookingIcons::e('trash'); ?> <?php echo $ord['status'] == 'cancelled' ? JText::translate('VBO_PURGERM_RESERVATION') : JText::translate('VBMAINEBUSYDEL'); ?></button>
+					<button type="button" class="btn btn-danger" onclick="if (confirm(<?php echo json_encode(JText::translate('VBDELCONFIRM')); ?>)){document.location.href='<?php echo $rmLink; ?>';}"><?php VikBookingIcons::e('trash'); ?> <?php echo $ord['status'] == 'cancelled' ? JText::translate('VBO_PURGERM_RESERVATION') : JText::translate('VBMAINEBUSYDEL'); ?></button>
 				</div>
 			</div>
 			<div class="vbo-bookingdet-tabs">
@@ -1511,7 +1511,7 @@ function vboSearchExtraCost(elem) {
 										?>
 									<div class="vbo-editbooking-room-service vbo-editbooking-room-option">
 										<div class="vbo-editbooking-room-service-inner vbo-editbooking-room-option-inner">
-											<label for="optid<?php echo $num.$o['id']; ?>"><?php echo $o['name']; ?></label>
+											<label for="optid<?php echo $num.$o['id']; ?>"><?php echo JHtml::fetch('esc_html', $o['name']); ?></label>
 											<div class="vbo-editbooking-room-service-price vbo-editbooking-room-option-price">
 											<?php
 											if (!((int) $o['pcentroom'])) {
@@ -1561,7 +1561,7 @@ function vboSearchExtraCost(elem) {
 										</div>
 										<div class="vbo-ebusy-extracosts-cellcost">
 											<span class="vbo-ebusy-extracosts-currency"><?php echo $currencysymb; ?></span> 
-											<input type="number" step="any" name="extracc[<?php echo $num; ?>][]" value="<?php echo addslashes($ecv['cost']); ?>" size="5" />
+											<input type="number" step="any" name="extracc[<?php echo $num; ?>][]" value="<?php echo JHtml::fetch('esc_attr', $ecv['cost']); ?>" size="5" />
 										</div>
 										<div class="vbo-ebusy-extracosts-celltax">
 											<select name="extractx[<?php echo $num; ?>][]">
@@ -1873,7 +1873,7 @@ function vboSearchExtraCost(elem) {
 										?>
 									<div class="vbo-editbooking-room-service vbo-editbooking-room-option">
 										<div class="vbo-editbooking-room-service-inner vbo-editbooking-room-option-inner">
-											<label for="optid<?php echo $num.$o['id']; ?>"><?php echo $o['name']; ?></label>
+											<label for="optid<?php echo $num.$o['id']; ?>"><?php echo JHtml::fetch('esc_html', $o['name']); ?></label>
 											<div class="vbo-editbooking-room-service-check vbo-editbooking-room-option-check">
 												<?php echo (intval($o['hmany']) == 1 ? "<input type=\"number\" name=\"optid" . $num . $o['id'] . "\" id=\"optid" . $num . $o['id'] . "\" value=\"" . JHtml::fetch('esc_attr', $oval) . "\" min=\"0\"/>" : "<input type=\"checkbox\" name=\"optid" . $num . $o['id'] . "\" id=\"optid" . $num . $o['id'] . "\" value=\"" . JHtml::fetch('esc_attr', $optquancheckb) . "\"" . $oval . "/>"); ?>
 											</div>
@@ -1907,11 +1907,11 @@ function vboSearchExtraCost(elem) {
 									?>
 									<div class="vbo-editbooking-room-extracost">
 										<div class="vbo-ebusy-extracosts-cellname">
-											<input type="text" name="extracn[<?php echo $num; ?>][]" value="<?php echo addslashes($ecv['name']); ?>" placeholder="<?php echo addslashes(JText::translate('VBPEDITBUSYEXTRACNAME')); ?>" size="25" />
+											<input type="text" name="extracn[<?php echo $num; ?>][]" value="<?php echo JHtml::fetch('esc_attr', $ecv['name']); ?>" placeholder="<?php echo JHtml::fetch('esc_attr', JText::translate('VBPEDITBUSYEXTRACNAME')); ?>" size="25" />
 										</div>
 										<div class="vbo-ebusy-extracosts-cellcost">
 											<span class="vbo-ebusy-extracosts-currency"><?php echo $currencysymb; ?></span> 
-											<input type="number" step="any" name="extracc[<?php echo $num; ?>][]" value="<?php echo addslashes($ecv['cost']); ?>" size="5" />
+											<input type="number" step="any" name="extracc[<?php echo $num; ?>][]" value="<?php echo JHtml::fetch('esc_attr', $ecv['cost']); ?>" size="5" />
 										</div>
 										<div class="vbo-ebusy-extracosts-celltax">
 											<select name="extractx[<?php echo $num; ?>][]">

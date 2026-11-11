@@ -180,7 +180,7 @@ jQuery(function() {
 						<?php echo $vbo_app->createPopover(array('title' => JText::translate('VBCONFIGVCMAUTOUPD'), 'content' => JText::translate('VBCONFIGVCMAUTOUPDHELP'), 'icon_class' => 'vboicn-lifebuoy')); ?>
 						<?php echo JText::translate('VBCONFIGVCMAUTOUPD'); ?>
 					</div>
-					<div class="vbo-param-setting"><?php echo $vbo_app->printYesNoButtons('vcmautoupd', JText::translate('VBYES'), JText::translate('VBNO'), ($vcm_autoupd < 0 ? 0 : $vcm_autoupd), 1, 0).($vcm_autoupd < 0 ? '<span class="vbo-config-warn">'.JText::translate('VBCONFIGVCMAUTOUPDMISS').'</span>' : ''); ?></div>
+					<div class="vbo-param-setting"><?php echo $vbo_app->printYesNoButtons('vcmautoupd', JText::translate('VBYES'), JText::translate('VBNO'), ($vcm_autoupd < 0 ? 0 : $vcm_autoupd), 1, 0).($vcm_autoupd < 0 ? '<span class="vbo-config-warn text-red">'.JText::translate('VBCONFIGVCMAUTOUPDMISS').'</span>' : ''); ?></div>
 				</div>
 				<div class="vbo-param-container">
 					<div class="vbo-param-label"><?php echo JText::translate('VBCONFIGONEFIVE'); ?></div>
@@ -314,6 +314,24 @@ jQuery(function() {
 						</select>
 					</div>
 				</div>
+				<?php
+				$expBookingRevokeAccessDays = VikBooking::expiredBookingRevokeAccessDays();
+				?>
+				<div class="vbo-param-container">
+					<div class="vbo-param-label"><?php echo JText::translate('VBO_REVOKE_EXP_BOOK_ACCESS'); ?></div>
+					<div class="vbo-param-setting">
+						<select name="exp_book_revoke_access_days">
+						<?php
+						foreach ([0, 1, 2, 3, 7, 14, 30, 60, 90] as $expDays) {
+							?>
+							<option value="<?php echo $expDays; ?>"<?php echo $expDays === $expBookingRevokeAccessDays ? ' selected="selected"' : ''; ?>><?php echo !$expDays ? JText::translate('VBPARAMPRICECALENDARDISABLED') : sprintf('%d %s', $expDays, strtolower(JText::translate(($expDays === 1 ? 'VBODAY' : 'VBCONFIGSEARCHPMAXDATEDAYS')))); ?></option>
+							<?php
+						}
+						?>
+						</select>
+						<span class="vbo-param-setting-comment"><?php echo JText::translate('VBO_REVOKE_EXP_BOOK_ACCESS_HELP'); ?></span>
+					</div>
+				</div>
 			</div>
 		</div>
 	</fieldset>
@@ -350,6 +368,47 @@ jQuery(function() {
 						</select>
 					</div>
 				</div>
+
+				<!-- not available yet
+				<div class="vbo-param-container">
+					<div class="vbo-param-label"><?php echo JText::translate('VBO_CONFIG_SELFCHECKIN_ON'); ?></div>
+					<div class="vbo-param-setting">
+						<?php echo $vbo_app->printYesNoButtons('selfcheckinenabled', JText::translate('VBYES'), JText::translate('VBNO'), $selfcheckin_enabled, 1, 0); ?>
+						<span class="vbo-param-setting-comment"><?php echo JText::translate('VBO_CM_AI_REQUIRED'); ?></span>
+					</div>
+				</div>
+				<div class="vbo-param-container vbo-param-nested selfcheckin-params-tr" style="display: <?php echo $selfcheckin_enabled > 0 ? 'flex' : 'none'; ?>;">
+					<div class="vbo-param-label"><?php echo JText::translate('VBO_VERIFICATION_METHOD'); ?></div>
+					<div class="vbo-param-setting">
+					<?php
+					$selfCheckInVerificationMethod = VikBooking::selfcheckinVerificationMethod();
+					?>
+						<select name="selfcheckin_verification_method">
+							<option value="manual"<?php echo $selfCheckInVerificationMethod === 'manual' ? ' selected="selected"' : ''; ?>><?php echo JText::translate('VBO_MANUAL_VERIFICATION'); ?></option>
+						</select>
+					</div>
+				</div>
+				<div class="vbo-param-container vbo-param-nested selfcheckin-params-tr" style="display: <?php echo $selfcheckin_enabled > 0 ? 'flex' : 'none'; ?>;">
+					<div class="vbo-param-label"><?php echo JText::translate('VBO_GPS_VERIFICATION'); ?></div>
+					<div class="vbo-param-setting">
+					<?php
+					$selfCheckInGpsVerification = VikBooking::selfcheckinGpsVerification();
+					?>
+						<select name="selfcheckin_gps_verification">
+							<option value="0"<?php echo $selfCheckInGpsVerification === 0 ? ' selected="selected"' : ''; ?>><?php echo JText::translate('VBPARAMPRICECALENDARDISABLED'); ?></option>
+							<option value="-1"<?php echo $selfCheckInGpsVerification === -1 ? ' selected="selected"' : ''; ?>><?php echo JText::translate('VBO_OPTIONAL'); ?></option>
+						<?php
+						foreach ([50, 100, 250, 500, 1000] as $distanceMeters) {
+							?>
+							<option value="<?php echo $distanceMeters; ?>"<?php echo $selfCheckInGpsVerification === $distanceMeters ? ' selected="selected"' : ''; ?>><?php echo JText::sprintf('VBO_MAX_DISTANCE_METERS', $distanceMeters); ?></option>
+							<?php
+						}
+						?>
+						</select>
+					</div>
+				</div>
+				-->
+
 			</div>
 		</div>
 	</fieldset>
@@ -709,6 +768,29 @@ jQuery(function() {
 				<div class="vbo-param-container">
 					<div class="vbo-param-label"><?php echo JText::translate('VBCONFIGCRONKEY'); ?></div>
 					<div class="vbo-param-setting"><input type="text" name="cronkey" value="<?php echo JHtml::fetch('esc_attr', VikBooking::getCronKey()); ?>" size="6" /></div>
+				</div>
+				<div class="vbo-param-container">
+				<?php
+				$guestMediasAboveRoot = $config->getBool('media_above_root', false);
+				$aboveRootBasePath = (new VBOModelMediafiles(true))->getAboveRootBasePath();
+				?>
+					<div class="vbo-param-label"><?php echo JText::translate('VBO_GUESTS_MEDIA_ABOVE_WEBROOT'); ?></div>
+					<div class="vbo-param-setting">
+						<?php echo $vbo_app->printYesNoButtons('media_above_root', JText::translate('VBYES'), JText::translate('VBNO'), (int) $guestMediasAboveRoot, 1, 0); ?>
+						<span class="vbo-param-setting-comment"><?php echo JText::translate('VBO_GUESTS_MEDIA_ABOVE_WEBROOT_HELP'); ?></span>
+					<?php
+					if ($guestMediasAboveRoot) {
+						?>
+						<span class="vbo-param-setting-comment vbo-bold"><?php echo $aboveRootBasePath; ?></span>
+						<?php
+					}
+					if (!$aboveRootBasePath) {
+						?>
+						<span class="vbo-param-setting-comment text-red"><?php echo JText::translate('VBO_ABOVE_WEBROOT_NOT_WRITEABLE'); ?></span>
+						<?php
+					}
+					?>
+					</div>
 				</div>
 				<div class="vbo-param-container">
 					<div class="vbo-param-label"><?php echo JText::translate('VBCONFIGMULTILANG'); ?></div>

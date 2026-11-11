@@ -1,8 +1,8 @@
 msgid ""
 msgstr ""
 "Project-Id-Version: VikBooking\n"
-"POT-Creation-Date: 2026-10-26 14:52+0100\n"
-"PO-Revision-Date: 2026-10-26 14:52+0100\n"
+"POT-Creation-Date: 2026-11-11 11:32+0100\n"
+"PO-Revision-Date: 2026-11-11 11:33+0100\n"
 "Last-Translator: \n"
 "Language-Team: extensionsforjoomla.com\n"
 "Language: en_US\n"
@@ -13063,7 +13063,7 @@ msgid "View Inquiry"
 msgstr "View Inquiry"
 
 #. TRANSLATORS: i.e. Inquiry - John
-#: libraries/language/admin.php:8553
+#: libraries/language/admin.php:8553 libraries/language/site.php:2595
 #, php-format
 msgctxt "i.e. Inquiry - John"
 msgid "Inquiry - %s"
@@ -13398,37 +13398,64 @@ msgstr ""
 "numbers shared through messages."
 
 #: libraries/language/admin.php:8774
-#| msgid "Pre Check-in Enabled"
 msgid "Self Check-in Enabled"
 msgstr "Self Check-in Enabled"
 
 #: libraries/language/admin.php:8777
-#| msgid "Vik Channel Manager is not installed."
 msgid "Requires the Channel Manager with the AI services enabled."
 msgstr "Requires the Channel Manager with the AI services enabled."
 
 #. TRANSLATORS: i.e. Maximum distance: 100 meters
 #: libraries/language/admin.php:8781
 #, php-format
-#| msgid "Minimum stay: %d nights"
 msgctxt "i.e. Maximum distance: 100 meters"
 msgid "Maximum distance: %d meters"
 msgstr "Maximum distance: %d meters"
 
 #: libraries/language/admin.php:8784
-#| msgid "Restriction Name"
 msgid "Verification method"
 msgstr "Verification method"
 
 #: libraries/language/admin.php:8787
-#| msgid "Cancel Modification"
 msgid "Manual verification"
 msgstr "Manual verification"
 
 #: libraries/language/admin.php:8790
-#| msgid "Search Notification"
 msgid "GPS verification"
 msgstr "GPS verification"
+
+#: libraries/language/admin.php:8793
+msgid "Guests media files above web-root"
+msgstr "Guests media files above web-root"
+
+#: libraries/language/admin.php:8796
+msgid ""
+"If enabled, guests related media files (such as invoices or check-in "
+"documents) will be stored on a directory above the web-root for security "
+"reasons (if writeable)."
+msgstr ""
+"If enabled, guests related media files (such as invoices or check-in "
+"documents) will be stored on a directory above the web-root for security "
+"reasons (if writeable)."
+
+#: libraries/language/admin.php:8799
+msgid "Directory above web-root is not writeable. Please contact your hosting."
+msgstr ""
+"Directory above web-root is not writeable. Please contact your hosting."
+
+#: libraries/language/admin.php:8802
+#| msgctxt "Section \"discover the AI capabilities\""
+#| msgid "Booking Deletion"
+msgid "Booking details link expiration"
+msgstr "Booking details link expiration"
+
+#: libraries/language/admin.php:8805
+msgid ""
+"Choose how many days after check-out guests can access their booking details "
+"through the public link."
+msgstr ""
+"Choose how many days after check-out guests can access their booking details "
+"through the public link."
 
 #: libraries/language/adminsys.php:45
 msgid "Vik Booking"
@@ -16350,6 +16377,32 @@ msgstr "Access Code"
 #, php-format
 msgid "Minimum advance booking notice is %s"
 msgstr "Minimum advance booking notice is %s"
+
+#: libraries/language/site.php:2598
+msgid ""
+"Your check-in instructions and access codes will be available after you "
+"complete pre-check-in."
+msgstr ""
+"Your check-in instructions and access codes will be available after you "
+"complete pre-check-in."
+
+#: libraries/language/site.php:2601
+msgid ""
+"Your check-in instructions and access codes will be available a few hours "
+"before check-in time."
+msgstr ""
+"Your check-in instructions and access codes will be available a few hours "
+"before check-in time."
+
+#: libraries/language/site.php:2604
+#| msgid "Not Available"
+msgid "Not available yet"
+msgstr "Not available yet"
+
+#: libraries/language/site.php:2607
+#| msgid "The overbooking flag was removed."
+msgid "Your booking link has expired."
+msgstr "Your booking link has expired."
 
 #: libraries/language/system.php:46
 msgid "Error"

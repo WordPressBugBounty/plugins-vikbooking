@@ -12,7 +12,7 @@
 defined('ABSPATH') or die('No script kiddies please!');
 
 // Software version
-define('VIKBOOKING_SOFTWARE_VERSION', '1.8.20');
+define('VIKBOOKING_SOFTWARE_VERSION', '1.8.21');
 
 // Base path
 define('VIKBOOKING_BASE', dirname(__FILE__));
@@ -55,11 +55,18 @@ defined('VCM_ADMIN_PATH') or define('VCM_ADMIN_PATH', str_replace('vikbooking' .
 defined('VCM_SITE_PATH') or define('VCM_SITE_PATH', str_replace('vikbooking' . DIRECTORY_SEPARATOR . 'site', 'vikchannelmanager' . DIRECTORY_SEPARATOR . 'site', VBO_SITE_PATH));
 
 /**
+ * Above-root directory name for guests related media files.
+ * 
+ * @since 	1.8.21
+ */
+defined('VBO_ABOVE_ROOT_DIRNAME') or define('VBO_ABOVE_ROOT_DIRNAME', 'vikbooking-media');
+
+/**
  * Minimum version required for VCM to detect outdated/stucked versions.
  * 
  * @since 	1.8.13
  */
-define('VIKCHANNELMANAGER_MINIMUM_VERSION', '1.9.26');
+define('VIKCHANNELMANAGER_MINIMUM_VERSION', '1.9.33');
 
 // Other Constants that may not be available in the framework
 defined('DS') or define('DS', DIRECTORY_SEPARATOR);

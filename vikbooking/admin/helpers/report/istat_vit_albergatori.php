@@ -1988,7 +1988,7 @@ JS
 		JFolder::delete($this->report_tmp_path);
 
 		// build the temporary TXT file name
-		$txt_fname = uniqid('vitalbergatori_') . '.txt';
+		$txt_fname = uniqid('vitalbergatori_') . bin2hex(random_bytes(4)) . '.txt';
 
 		// build the TXT file destination
 		$txt_destination = $this->report_tmp_path . DIRECTORY_SEPARATOR . $txt_fname;
@@ -2002,6 +2002,9 @@ JS
 
 		// read the file into a base64-encoded string
 		$base64_content = base64_encode(file_get_contents($txt_destination));
+
+		// get rid of the file just read
+		unlink($txt_destination);
 
 		return (string) $base64_content;
 	}

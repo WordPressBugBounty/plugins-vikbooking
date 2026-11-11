@@ -88,6 +88,7 @@ if (!empty($prices)) {
 								}
 								?>
 								</select>
+								<?php echo JHtml::fetch('form.token'); ?>
 							</form>
 						</div>
 					</div>
@@ -118,11 +119,11 @@ if (!empty($prices)) {
 										<div class="vbo-ratestable-nights">
 											<div class="vbo-ratestable-night-from">
 												<span><?php echo JText::translate('VBDAYSFROM'); ?></span>
-												<input type="number" name="ddaysfrom" id="ddaysfrom" value="<?php echo !is_array($prices) ? '1' : ''; ?>" min="1" />
+												<input type="number" name="ddaysfrom" id="ddaysfrom" value="<?php echo empty($prices) ? '1' : ''; ?>" min="1" />
 											</div>
 											<div class="vbo-ratestable-night-to">
 												<span><?php echo JText::translate('VBDAYSTO'); ?></span>
-												<input type="number" name="ddaysto" id="ddaysto" value="<?php echo !is_array($prices) ? '30' : ''; ?>" min="1" max="999" />
+												<input type="number" name="ddaysto" id="ddaysto" value="<?php echo empty($prices) ? '30' : ''; ?>" min="1" max="999" />
 											</div>
 										</div>
 									</div>
@@ -130,7 +131,7 @@ if (!empty($prices)) {
 										<div class="vbo-ratestable-lbl"><?php echo JText::translate('VBDAILYPRICES'); ?></div>
 										<div class="vbo-ratestable-newprices">
 									<?php
-									if (is_array($prices)) {
+									if ($prices) {
 										foreach ($prices as $pr) {
 											?>
 											<div class="vbo-ratestable-newprice">
@@ -165,6 +166,7 @@ if (!empty($prices)) {
 									<input type="submit" class="btn vbo-config-btn" name="newdispcost" value="<?php echo JText::translate('VBINSERT'); ?>"/>
 									<input type="hidden" name="cid[]" value="<?php echo $idroom; ?>"/>
 									<input type="hidden" name="task" value="tariffs"/>
+									<?php echo JHtml::fetch('form.token'); ?>
 								</div>
 							</form>
 
@@ -186,6 +188,7 @@ if (!empty($prices)) {
 					<form name="adminForm" id="adminForm" action="index.php" method="post">
 						<input type="hidden" name="task" value="">
 						<input type="hidden" name="option" value="com_vikbooking">
+						<?php echo JHtml::fetch('form.token'); ?>
 					</form>
 					<?php
 				} else {

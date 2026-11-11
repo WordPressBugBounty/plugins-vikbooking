@@ -541,7 +541,7 @@ a:focus {
 .vbvordroominfo-multi .vbo-booking-roomphoto {
 	max-width: 100%;
 }
-/* Check-in instruction */
+/* Check-in instructions */
 .vbvordroominfo .vbo-booking-room-checkin-instr {
 	margin-top: 20px;
 	border-radius: 8px;
@@ -599,7 +599,62 @@ a:focus {
 		}
 	}
 }
-/* End: Check-in instruction */
+/* End: Check-in instructions */
+/* Access codes not yet available */
+.vbo-booking-dac-access-pending {
+	display: flex;
+	align-items: center;
+	gap: 16px;
+	padding: 20px;
+	box-sizing: border-box;
+	background-color: var(--vbo-pref-bgcolor, transparent);
+	color: inherit;
+	border: 1px solid rgb(128 128 128 / 18%);
+	border-radius: 9px;
+}
+.vbo-booking-dac-access-pending__icon {
+	display: grid;
+	place-items: center;
+	flex: 0 0 38px;
+	height: 38px;
+	color: var(--vbo-pref-textcolor);
+	font-size: 18px;
+}
+.vbo-booking-dac-access-pending__placeholder {
+	display: flex;
+	flex: 1 1 80px;
+	min-width: 0;
+	flex-direction: column;
+	gap: 9px;
+}
+.vbo-booking-dac-access-pending__placeholder > span {
+	display: block;
+	width: 110px;
+	max-width: 100%;
+	height: 9px;
+	border-radius: 999px;
+	background-color: #bfc1cc;
+}
+.vbo-booking-dac-access-pending__placeholder > span + span {
+	width: 170px;
+	opacity: 0.55;
+}
+.vbo-booking-dac-access-pending__label {
+	flex: 0 1 auto;
+	font-size: 0.875em;
+	color: var(--vbo-pref-textcolor);
+}
+@media (max-width: 480px) {
+	.vbo-booking-dac-access-pending {
+		flex-wrap: wrap;
+		gap: 12px;
+		padding: 16px;
+	}
+	.vbo-booking-dac-access-pending__label {
+		flex-basis: 100%;
+	}
+}
+/* End: Access codes not yet available */
 .vbo-booking-details-bookinfo-splitstay {
 	border: 1px solid  var(--vbo-pref-textcolor);
 	padding: 10px;

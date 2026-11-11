@@ -98,6 +98,9 @@ class VBOBackupExportTypeManagement extends VBOBackupExportTypeFull
 		unset($folders['checkins']);
 		unset($folders['invoices']);
 		unset($folders['idscans']);
+		unset($folders['checkins_awr']);
+		unset($folders['invoices_awr']);
+		unset($folders['idscans_awr']);
 		unset($folders['customerdocs']);
 		unset($folders['visualeditor']);
 

@@ -1554,7 +1554,7 @@ JS
 							<?php
 							if (strlen($custd_lbl)) {
 								?>
-							<span class="vbo-bookingdet-userdetail-lbl"><?php echo VikBooking::tnCustomerRawDataLabel($custd_lbl); ?></span>
+							<span class="vbo-bookingdet-userdetail-lbl"><?php echo JHtml::fetch('esc_html', VikBooking::tnCustomerRawDataLabel($custd_lbl)); ?></span>
 								<?php
 							}
 							if (strlen($custd_val)) {
@@ -1570,11 +1570,11 @@ JS
 						if ($row['closure'] > 0) {
 							?>
 						<div class="vbo-bookingdet-userdetail">
-							<span class="vbo-bookingdet-userdetail-val"><?php echo nl2br($row['custdata']); ?></span>
+							<span class="vbo-bookingdet-userdetail-val"><?php echo nl2br(JHtml::fetch('esc_html', $row['custdata'])); ?></span>
 						</div>
 							<?php
 						} else {
-							echo nl2br($row['custdata']);
+							echo nl2br(JHtml::fetch('esc_html', $row['custdata']));
 							?>
 						<div class="vbo-bookingdet-userdetail">
 							<span class="vbo-bookingdet-userdetail-val">&nbsp;</span>
@@ -1606,12 +1606,8 @@ JS
 					</div>
 
 				<?php
-				// build the proper invoice SID for bc
+				// build the proper invoice SID
 				$inv_sid = $row['sid'] ?: $row['idorderota'] ?: '';
-				if (empty($row['sid']) && is_file(implode(DIRECTORY_SEPARATOR, [VBO_SITE_PATH, 'helpers', 'invoices', 'generated', "{$row['id']}_{$row['sid']}.pdf"]))) {
-					// use the old file name signature for OTA bookings
-					$inv_sid = $row['sid'];
-				}
 
 				// build list of invoice details (path/uri & label/button), one by default
 				$invoice_details = [
@@ -1636,6 +1632,37 @@ JS
 				 * @since 	1.16.7 (J) - 1.6.7 (WP)
 				 */
 				VBOFactory::getPlatform()->getDispatcher()->trigger('onBeforeListInvoices', [$row, &$invoice_details]);
+
+				/**
+				 * Normalize invoice paths and URIs for display.
+				 * 
+				 * @since 	1.18.21 (J) - 1.8.21 (WP)
+				 */
+				$invoice_details = array_map(function($invoice_data) {
+					// always cast to array
+					$invoice_data = (array) $invoice_data;
+
+					if (!empty($invoice_data['path'])) {
+						// access guest media files model
+						$model = new VBOModelMediafiles;
+
+						// attempt to convert path, if needed
+						$convertedPath = $model->convertPath((string) $invoice_data['path']);
+
+						// attempt to convert path to URI, if needed
+						$convertedUri = ($invoice_data['uri'] ?? '') ? $model->getUriFromPath((string) $invoice_data['path']) : null;
+
+						// set computed or original path
+						$invoice_data['path'] = $convertedPath ?: $invoice_data['path'];
+
+						if (!empty($invoice_data['uri'])) {
+							$invoice_data['uri'] = $convertedUri ?: $invoice_data['uri'];
+						}
+					}
+
+					// return the eventually normalized array
+					return $invoice_data;
+				}, $invoice_details);
 
 				// check if an invoice exists
 				$invoiced = false;

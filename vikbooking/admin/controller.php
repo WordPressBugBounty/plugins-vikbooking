@@ -8169,6 +8169,9 @@ class VikBookingController extends JControllerVikBooking
 		$porphanscal = $porphanscal == 'prevnext' ? 'prevnext' : 'next';
 		$config->set('orphanscalculation', $porphanscal);
 
+		// booking details link expiration days
+		$config->set('exp_book_revoke_access_days', max(0, VikRequest::getInt('exp_book_revoke_access_days', 7, 'request')));
+
 		$psrcrtpl = VikRequest::getString('srcrtpl', 'compact', 'request');
 		$config->set('searchrestmpl', $psrcrtpl);
 
@@ -8694,6 +8697,25 @@ class VikBookingController extends JControllerVikBooking
 		$config->set('split_stay_ratio', ($glob_split_stay && $split_stay_ratio > 0 ? $split_stay_ratio : 0));
 
 		/**
+		 * Guest media files above the web-root.
+		 * 
+		 * @since 	1.18.21 (J) - 1.8.21 (WP)
+		 */
+		$mediaAboveRoot = VikRequest::getBool('media_above_root', false, 'request');
+		$config->set('media_above_root', (int) $mediaAboveRoot);
+		if ($mediaAboveRoot) {
+			// attempt to move files above the web-root
+			$webrootFilesMoved = (new VBOModelMediafiles(true))->moveAllFilesAboveWebRoot();
+		} else {
+			// attempt to move files under the web-root
+			$webrootFilesMoved = (new VBOModelMediafiles(true))->moveAllFilesUnderWebRoot();
+		}
+		if ($webrootFilesMoved !== null) {
+			// display successful or erroneous message
+			$app->enqueueMessage(($webrootFilesMoved ? 'Guest media files moved successfully' : 'Could not move guest media files'), ($webrootFilesMoved ? 'success': 'error'));
+		}
+
+		/**
 		 * Re-build Web App manifest file to let the event trigger.
 		 * 
 		 * @since 	1.16.5 (J) - 1.6.5 (WP)
@@ -9124,64 +9146,121 @@ class VikBookingController extends JControllerVikBooking
 		return $retval;
 	}
 
-	public function downloadinvoices() {
-		$ids = VikRequest::getVar('cid', array(0));
-		if (@count($ids) > 0) {
-			$dbo = JFactory::getDBO();
-			$q = "SELECT * FROM `#__vikbooking_invoices` WHERE `id` IN (".implode(', ', $ids).");";
-			$dbo->setQuery($q);
-			$dbo->execute();
-			if ($dbo->getNumRows() > 0) {
-				$invoices = $dbo->loadAssocList();
-				if (!(count($invoices) > 1)) {
-					//Single Invoice Download
-					if (file_exists(VBO_SITE_PATH.DIRECTORY_SEPARATOR.'helpers'.DIRECTORY_SEPARATOR.'invoices'.DIRECTORY_SEPARATOR.'generated'.DIRECTORY_SEPARATOR.$invoices[0]['file_name'])) {
-						header("Content-type:application/pdf");
-						header("Content-Disposition:attachment;filename=".$invoices[0]['file_name']);
-						readfile(VBO_SITE_PATH.DIRECTORY_SEPARATOR.'helpers'.DIRECTORY_SEPARATOR.'invoices'.DIRECTORY_SEPARATOR.'generated'.DIRECTORY_SEPARATOR.$invoices[0]['file_name']);
-						exit;
-					}
-				} else {
-					//Multiple Invoices Download
-					$to_zip = array();
-					foreach ($invoices as $k => $invoice) {
-						$to_zip[$k]['name'] = $invoice['file_name'];
-						$to_zip[$k]['path'] = VBO_SITE_PATH.DIRECTORY_SEPARATOR.'helpers'.DIRECTORY_SEPARATOR.'invoices'.DIRECTORY_SEPARATOR.'generated'.DIRECTORY_SEPARATOR.$invoice['file_name'];
-					}
-					if (class_exists('ZipArchive')) {
-						$zip_path = VBO_SITE_PATH.DIRECTORY_SEPARATOR.'helpers'.DIRECTORY_SEPARATOR.'invoices'.DIRECTORY_SEPARATOR.'generated'.DIRECTORY_SEPARATOR.date('Y-m-d').'-invoices.zip';
-						$zip = new ZipArchive;
-						$zip->open($zip_path, ZipArchive::CREATE);
-						foreach ($to_zip as $k => $zipv) {
-							$zip->addFile($zipv['path'], $zipv['name']);
-						}
-						$zip->close();
-						header("Content-type:application/zip");
-						header("Content-Disposition:attachment;filename=".date('Y-m-d').'-invoices.zip');
-						header("Content-Length:".filesize($zip_path));
-						readfile($zip_path);
-						unlink($zip_path);
-						exit;
-					} else {
-						//Class ZipArchive does not exist
-						VikError::raiseWarning('', 'Class ZipArchive does not exist on your server. Download the files one by one.');
-					}
-				}
-			}
+	public function downloadinvoices()
+	{
+		if (!JSession::checkToken() && !JSession::checkToken('get')) {
+			VBOHttpDocument::getInstance()->close(403, JText::translate('JINVALID_TOKEN'));
 		}
-		$mainframe = JFactory::getApplication();
-		$mainframe->redirect("index.php?option=com_vikbooking&task=invoices");
-	}
 
-	public function resendinvoices() {
-		$ids = VikRequest::getVar('cid', array(0));
-		$mainframe = JFactory::getApplication();
-		if (!(count($ids) > 0)) {
-			$mainframe->redirect("index.php?option=com_vikbooking&task=invoices");
+		if (!JFactory::getUser()->authorise('core.vbo.management', 'com_vikbooking')) {
+			VBOHttpDocument::getInstance()->close(403, JText::translate('JERROR_ALERTNOAUTHOR'));
+		}
+
+		$app = JFactory::getApplication();
+		$dbo = JFactory::getDbo();
+
+		$ids = array_map('intval', (array) VikRequest::getVar('cid', []));
+		if (!$ids) {
+			$app->enqueueMessage('Missing invoice ID(s).', 'error');
+			$app->redirect("index.php?option=com_vikbooking&task=invoices");
+			$app->close();
+		}
+
+		$q = "SELECT * FROM `#__vikbooking_invoices` WHERE `id` IN (" . implode(', ', $ids) . ");";
+		$dbo->setQuery($q);
+		$invoices = $dbo->loadAssocList();
+
+		// map invoice records
+		$invoices = array_map(function($invoiceRecord) {
+			// compute invoice path from file name
+			$invoiceRecord['_path'] = (new VBOModelMediafiles)->buildInvoicePath($invoiceRecord['file_name']);
+
+			// return the associative record array
+			return $invoiceRecord;
+		}, $invoices);
+
+		// filter out non-existing invoices
+		$invoices = array_values(array_filter($invoices, function($invoiceRecord) {
+			return is_file($invoiceRecord['_path']);
+		}));
+
+		if (!$invoices) {
+			$app->enqueueMessage('No invoices found.', 'error');
+			$app->redirect("index.php?option=com_vikbooking&task=invoices");
+			$app->close();
+		}
+
+		if (count($invoices) === 1) {
+			// single invoice download
+			header('Content-type: application/pdf');
+			header(
+				'Content-Disposition: attachment; filename="' . addslashes($invoices[0]['file_name']) . '"; ' .
+				"filename*=UTF-8''" . rawurlencode($invoices[0]['file_name'])
+			);
+			header('X-Content-Type-Options: nosniff');
+			header('Content-Transfer-Encoding: binary');
+			header('Cache-Control: private, no-store, max-age=0');
+			header('Pragma: no-cache');
+
+			readfile($invoices[0]['_path']);
 			exit;
 		}
-		$dbo = JFactory::getDBO();
-		$invoices = array();
+
+		// multiple invoices download
+		if (!class_exists('ZipArchive')) {
+			$app->enqueueMessage('Class ZipArchive does not exist on your server. Download the files one by one.', 'error');
+			$app->redirect("index.php?option=com_vikbooking&task=invoices");
+			$app->close();
+		}
+
+		$to_zip = [];
+		foreach ($invoices as $k => $invoice) {
+			$to_zip[$k]['name'] = $invoice['file_name'];
+			$to_zip[$k]['path'] = $invoice['_path'];
+		}
+
+		$zip_name = date('Y-m-d') . '-invoices.zip';
+		$zip_path = VBO_SITE_PATH.DIRECTORY_SEPARATOR.'helpers'.DIRECTORY_SEPARATOR.'invoices'.DIRECTORY_SEPARATOR.'generated'.DIRECTORY_SEPARATOR.$zip_name;
+
+		$zip = new ZipArchive;
+		$zip->open($zip_path, ZipArchive::CREATE);
+		foreach ($to_zip as $k => $zipv) {
+			$zip->addFile($zipv['path'], $zipv['name']);
+		}
+		$zip->close();
+
+		header("Content-type: application/zip");
+		header(
+			'Content-Disposition: attachment; filename="' . addslashes($zip_name) . '"; ' .
+			"filename*=UTF-8''" . rawurlencode($zip_name)
+		);
+		header("Content-Length:" . filesize($zip_path));
+
+		readfile($zip_path);
+		unlink($zip_path);
+		exit;
+	}
+
+	public function resendinvoices()
+	{
+		if (!JSession::checkToken() && !JSession::checkToken('get')) {
+			VBOHttpDocument::getInstance()->close(403, JText::translate('JINVALID_TOKEN'));
+		}
+
+		if (!JFactory::getUser()->authorise('core.vbo.management', 'com_vikbooking')) {
+			VBOHttpDocument::getInstance()->close(403, JText::translate('JERROR_ALERTNOAUTHOR'));
+		}
+
+		$app = JFactory::getApplication();
+		$dbo = JFactory::getDbo();
+
+		$ids = array_map('intval', (array) VikRequest::getVar('cid', []));
+		if (!$ids) {
+			$app->enqueueMessage('Missing invoice ID(s).', 'error');
+			$app->redirect("index.php?option=com_vikbooking&task=invoices");
+			$app->close();
+		}
+
 		$q = "SELECT `i`.*,`o`.`custmail`,`c`.`email` AS `customer_email`, CONCAT_WS(' ',`c`.`first_name`,`c`.`last_name`) AS `customer_name`,`c`.`country` AS `customer_country`,`nat`.`country_name` ".
 			"FROM `#__vikbooking_invoices` AS `i` " .
 			"LEFT JOIN `#__vikbooking_orders` `o` ON `o`.`id`=`i`.`idorder` " .
@@ -9189,15 +9268,14 @@ class VikBookingController extends JControllerVikBooking
 			"LEFT JOIN `#__vikbooking_countries` `nat` ON `nat`.`country_3_code`=`c`.`country` " .
 			"WHERE `i`.`id` IN (".implode(', ', $ids).") AND (`i`.`idorder` < 0 OR (`o`.`status`='confirmed' AND `o`.`total` > 0)) ORDER BY `o`.`id` ASC;";
 		$dbo->setQuery($q);
-		$dbo->execute();
-		if ($dbo->getNumRows() > 0) {
-			$invoices = $dbo->loadAssocList();
+		$invoices = $dbo->loadAssocList();
+
+		if (!$invoices) {
+			$app->enqueueMessage(JText::translate('VBOGENINVERRNOBOOKINGS'), 'error');
+			$app->redirect("index.php?option=com_vikbooking&task=invoices");
+			$app->close();
 		}
-		if (!(count($invoices) > 0)) {
-			VikError::raiseWarning('', JText::translate('VBOGENINVERRNOBOOKINGS'));
-			$mainframe->redirect("index.php?option=com_vikbooking&task=invoices");
-			exit;
-		}
+
 		$tot_generated = 0;
 		$tot_sent = 0;
 		foreach ($invoices as $bkey => $invoice) {
@@ -9208,8 +9286,9 @@ class VikBookingController extends JControllerVikBooking
 				$tot_sent++;
 			}
 		}
-		$mainframe->enqueueMessage(JText::sprintf('VBOTOTINVOICESGEND', $tot_generated, $tot_sent));
-		$mainframe->redirect("index.php?option=com_vikbooking&task=invoices");
+
+		$app->enqueueMessage(JText::sprintf('VBOTOTINVOICESGEND', $tot_generated, $tot_sent));
+		$app->redirect("index.php?option=com_vikbooking&task=invoices");
 	}
 
 	public function removeinvoices()
@@ -9218,42 +9297,43 @@ class VikBookingController extends JControllerVikBooking
 			VBOHttpDocument::getInstance()->close(403, JText::translate('JERROR_ALERTNOAUTHOR'));
 		}
 
-		$ids = VikRequest::getVar('cid', array());
-		$tot_removed = 0;
+		$app = JFactory::getApplication();
 		$dbo = JFactory::getDbo();
 
+		$ids = VikRequest::getVar('cid', array());
+		$tot_removed = 0;
+
 		foreach ($ids as $d) {
-			$q = "SELECT * FROM `#__vikbooking_invoices` WHERE `id`=".(int)$d.";";
+			$q = "SELECT * FROM `#__vikbooking_invoices` WHERE `id`=" . (int) $d . ";";
 			$dbo->setQuery($q);
 			$cur_invoice = $dbo->loadAssoc();
 			if ($cur_invoice) {
+				// delete invoice file
 				$invoice_fpath = VBO_SITE_PATH.DIRECTORY_SEPARATOR.'helpers'.DIRECTORY_SEPARATOR.'invoices'.DIRECTORY_SEPARATOR.'generated'.DIRECTORY_SEPARATOR.$cur_invoice['file_name'];
-				if (is_file($invoice_fpath)) {
-					unlink($invoice_fpath);
-				}
-				if (VBOPlatformDetection::isWordPress()) {
-					/**
-					 * @wponly - trigger files mirroring for deletion
-					 */
-					VikBookingLoader::import('update.manager');
-					VikBookingUpdateManager::triggerDeletionBackup($invoice_fpath);
-				}
-				$q = "DELETE FROM `#__vikbooking_invoices` WHERE `id`=".(int)$d.";";
+				(new VBOModelMediafiles)->deleteMediaFile($invoice_fpath);
+
+				// delete invoice record
+				$q = "DELETE FROM `#__vikbooking_invoices` WHERE `id`=" . (int) $d . ";";
 				$dbo->setQuery($q);
 				$dbo->execute();
+
+				// increase counter
 				$tot_removed++;
 			}
 		}
 
-		$mainframe = JFactory::getApplication();
-		$mainframe->enqueueMessage(JText::sprintf('VBOTOTINVOICESRMVD', $tot_removed));
-		$mainframe->redirect("index.php?option=com_vikbooking&task=invoices");
+		$app->enqueueMessage(JText::sprintf('VBOTOTINVOICESRMVD', $tot_removed));
+		$app->redirect("index.php?option=com_vikbooking&task=invoices");
 	}
 
 	public function geninvoices()
 	{
-		$dbo = JFactory::getDbo();
+		if (!JSession::checkToken()) {
+			VBOHttpDocument::getInstance()->close(403, JText::translate('JINVALID_TOKEN'));
+		}
+
 		$app = JFactory::getApplication();
+		$dbo = JFactory::getDbo();
 
 		$ids = VikRequest::getVar('cid', array());
 
@@ -11465,6 +11545,10 @@ jQuery(".' . $selector . '").hover(function() {
 
 	public function createcheckindoc()
 	{
+		if (!JSession::checkToken()) {
+			VBOHttpDocument::getInstance()->close(403, JText::translate('JINVALID_TOKEN'));
+		}
+
 		if (!JFactory::getUser()->authorise('core.vbo.bookings', 'com_vikbooking')) {
 			VBOHttpDocument::getInstance()->close(403, JText::translate('JERROR_ALERTNOAUTHOR'));
 		}
@@ -11472,7 +11556,7 @@ jQuery(".' . $selector . '").hover(function() {
 		$cid = VikRequest::getVar('cid', array(0));
 		$id = $cid[0];
 
-		$dbo = JFactory::getDBO();
+		$dbo = JFactory::getDbo();
 		$mainframe = JFactory::getApplication();
 		$vbo_tn = VikBooking::getTranslator();
 		$lang = JFactory::getLanguage();
@@ -11503,36 +11587,38 @@ jQuery(".' . $selector . '").hover(function() {
 				$vbo_tn::$force_tolang = $row['lang'];
 			}
 		}
-		$customer = array();
 		$q = "SELECT `c`.*,`co`.`idorder`,`co`.`signature`,`co`.`pax_data`,`co`.`comments`,`co`.`checkindoc` FROM `#__vikbooking_customers` AS `c` LEFT JOIN `#__vikbooking_customers_orders` `co` ON `c`.`id`=`co`.`idcustomer` WHERE `co`.`idorder`=".$row['id'].";";
 		$dbo->setQuery($q);
-		$dbo->execute();
-		if ($dbo->getNumRows() > 0) {
-			$customer = $dbo->loadAssoc();
-			if (!empty($customer['country'])) {
-				if (file_exists(VBO_ADMIN_PATH.DIRECTORY_SEPARATOR.'resources'.DIRECTORY_SEPARATOR.'countries'.DIRECTORY_SEPARATOR.$customer['country'].'.png')) {
-					$customer['country_img'] = '<img src="'.VBO_ADMIN_URI.'resources/countries/'.$customer['country'].'.png'.'" title="'.htmlspecialchars($customer['country']).'" class="vbo-country-flag vbo-country-flag-left"/>';
-				}
-			}
-		}
-		if (!(count($customer) > 0)) {
+		$customer = $dbo->loadAssoc();
+		if (!$customer) {
 			VikError::raiseWarning('', JText::translate('VBOCHECKINERRNOCUSTOMER'));
 			$mainframe->redirect('index.php?option=com_vikbooking&task=newcustomer&checkin=1&bid='.$row['id'].($ptmpl == 'component' ? '&tmpl=component' : ''));
 			exit;
 		}
-		$customer['pax_data'] = !empty($customer['pax_data']) ? json_decode($customer['pax_data'], true) : array();
+		if (!empty($customer['country'])) {
+			if (file_exists(VBO_ADMIN_PATH.DIRECTORY_SEPARATOR.'resources'.DIRECTORY_SEPARATOR.'countries'.DIRECTORY_SEPARATOR.$customer['country'].'.png')) {
+				$customer['country_img'] = '<img src="'.VBO_ADMIN_URI.'resources/countries/'.$customer['country'].'.png'.'" title="'.htmlspecialchars($customer['country']).'" class="vbo-country-flag vbo-country-flag-left"/>';
+			}
+		}
+		$customer['pax_data'] = !empty($customer['pax_data']) ? (array) json_decode($customer['pax_data'], true) : array();
 		//check if the signature has been submitted
-		$signature_data = '';
 		$cont_type = '';
+		$signature_data = '';
 		if (!empty($psignature)) {
-			//check whether the format is accepted
-			if (strpos($psignature, 'image/png') !== false || strpos($psignature, 'image/jpeg') !== false || strpos($psignature, 'image/svg') !== false) {
-				$parts = explode(';base64,', $psignature);
-				$cont_type_parts = explode('image/', $parts[0]);
-				$cont_type = $cont_type_parts[1];
-				if (!empty($parts[1])) {
-					$signature_data = base64_decode($parts[1]);
-				}
+			/**
+			 * Implemented safe filtering of base64-encoded signature image
+			 * to obtain content and file extension.
+			 * 
+			 * @since 	1.15.1 (J) - 1.5.4 (WP)
+			 */
+			if (preg_match("/^data:image\/(png|jpe?g|svg);base64,([A-Za-z0-9\/=+]+)$/", $psignature, $safe_match)) {
+				/**
+				 * Validate and sanitize signature image data for the accepted PNG, JPG, SVG formats.
+				 * 
+				 * @since   1.18.21 (J) - 1.8.21 (WP)
+				 */
+				$cont_type = (string) $safe_match[1];
+				$signature_data = VikBooking::sanitizeImageBytes((string) base64_decode($safe_match[2]), $cont_type);
 			}
 		}
 		if (!empty($signature_data)) {
@@ -11553,27 +11639,23 @@ jQuery(".' . $selector . '").hover(function() {
 					$new_width = floor(($ppad_width / 2));
 					$creativik = new vikResizer();
 					$creativik->proportionalImage($filepath, $filepath, $new_width, $new_width);
-				} else {
+				} elseif (VBOPlatformDetection::isWordPress()) {
 					/**
 					 * @wponly - trigger files mirroring
 					 */
 					VikBookingLoader::import('update.manager');
 					VikBookingUpdateManager::triggerUploadBackup($filepath);
-					//
 				}
-				//
 			} else {
 				VikError::raiseWarning('', JText::translate('VBOERRSTORESIGNFILE'));
 			}
 		}
 		//
 		//generate PDF for check-in document by parsing the apposite template file
-		$booking_rooms = array();
 		$q = "SELECT `or`.*,`r`.`name` AS `room_name`,`r`.`fromadult`,`r`.`toadult` FROM `#__vikbooking_ordersrooms` AS `or` LEFT JOIN `#__vikbooking_rooms` `r` ON `r`.`id`=`or`.`idroom` WHERE `or`.`idorder`=".(int)$row['id'].";";
 		$dbo->setQuery($q);
-		$dbo->execute();
-		if ($dbo->getNumRows() > 0) {
-			$booking_rooms = $dbo->loadAssocList();
+		$booking_rooms = $dbo->loadAssocList();
+		if ($booking_rooms) {
 			if (!empty($row['lang'])) {
 				$vbo_tn->translateContents($booking_rooms, '#__vikbooking_rooms', array('id' => 'idroom', 'room_name' => 'name'), array(), $row['lang']);
 			}
@@ -11637,18 +11719,21 @@ jQuery(".' . $selector . '").hover(function() {
 			$dbo->setQuery($q);
 			$dbo->execute();
 			$mainframe->enqueueMessage(JText::translate('VBOGENCHECKINDOCSUCCESS'));
+
 			/**
-			 * @wponly - trigger files mirroring
+			 * Handle generated guest media file.
+			 * 
+			 * @since 	1.18.21 (J) - 1.8.21 (WP)
 			 */
-			VikBookingLoader::import('update.manager');
-			VikBookingUpdateManager::triggerUploadBackup($pathpdf);
-			//
+			(new VBOModelMediafiles)->moveMediaFile($pathpdf);
 		}
-		//
-		/**
-		 * @wponly - this task is executed via Ajax for the Modal forms listener. We cannot redirect to tmpl=component
-		 */
-		$mainframe->redirect('index.php?option=com_vikbooking&task=bookingcheckin&cid[]='.$row['id']);
+
+		if (VBOPlatformDetection::isWordPress()) {
+			// task is executed via ajax for the Modal forms listener. We cannot redirect to tmpl=component
+			$mainframe->redirect('index.php?option=com_vikbooking&task=bookingcheckin&cid[]='.$row['id']);
+		} else {
+			$mainframe->redirect('index.php?option=com_vikbooking&task=bookingcheckin&cid[]='.$row['id'].($ptmpl == 'component' ? '&tmpl=component' : ''));
+		}
 		exit;
 	}
 
@@ -11805,7 +11890,7 @@ jQuery(".' . $selector . '").hover(function() {
 		}
 
 		//'checked' status comments
-		$q = "UPDATE `#__vikbooking_customers_orders` SET `comments`=".$dbo->quote($pcomments)." WHERE `id`=".$custorder['id'].";";
+		$q = "UPDATE `#__vikbooking_customers_orders` SET `comments`=".$dbo->quote($pcomments)." WHERE `id`=" . (int) $custorder['id'] . ";";
 		$dbo->setQuery($q);
 		$dbo->execute();
 

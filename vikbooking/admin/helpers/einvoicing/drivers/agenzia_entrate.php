@@ -2831,9 +2831,9 @@ class VikBookingEInvoicingAgenziaEntrate extends VikBookingEInvoicing
 
 			}
 			$pdfpath = VBO_SITE_PATH . DIRECTORY_SEPARATOR . 'helpers' . DIRECTORY_SEPARATOR . 'invoices' . DIRECTORY_SEPARATOR . 'generated' . DIRECTORY_SEPARATOR . $pdfname;
-			if (!empty($pdfname) && is_file($pdfpath)) {
-				$pdfremoved = true;
-				@unlink($pdfpath);
+			if (!empty($pdfname)) {
+				// delete invoice file
+				$pdfremoved = (bool) (new VBOModelMediafiles)->deleteMediaFile($pdfpath);
 			}
 		}
 

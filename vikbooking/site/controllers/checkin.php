@@ -70,15 +70,20 @@ class VikBookingControllerCheckin extends JControllerAdmin
         }
 
         // get signature image data
-        $signature_data = '';
         $img_type = '';
+        $signature_data = '';
         if (preg_match("/^data:image\/(png|jpe?g|svg);base64,([A-Za-z0-9\/=+]+)$/", $signature, $safe_match)) {
-            $signature_data = base64_decode($safe_match[2]);
-            $img_type = $safe_match[1];
+            /**
+             * Validate and sanitize signature image data for the accepted PNG, JPG, SVG formats.
+             * 
+             * @since   1.18.21 (J) - 1.8.21 (WP)
+             */
+            $img_type = (string) $safe_match[1];
+            $signature_data = VikBooking::sanitizeImageBytes((string) base64_decode($safe_match[2]), $img_type);
         }
 
         if (empty($signature_data)) {
-            VBOHttpDocument::getInstance($app)->close(500, 'Unexpected signature image data format');
+            VBOHttpDocument::getInstance($app)->close(500, 'Unexpected or invalid signature image data format.');
         }
 
         // store image data

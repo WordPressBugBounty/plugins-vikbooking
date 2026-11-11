@@ -37,6 +37,17 @@ class VikbookingViewBooking extends JViewVikBooking
 			return;
 		}
 
+		/**
+		 * Booking link expiration days after check-out.
+		 * 
+		 * @since 	1.18.21 (J) - 1.8.21 (WP)
+		 */
+		$bookingLinkExpiryDays = VikBooking::expiredBookingRevokeAccessDays();
+		if ($bookingLinkExpiryDays && time() > strtotime(sprintf('+%d days', $bookingLinkExpiryDays), $order['checkout'])) {
+			showSelectVb(JText::translate('VBO_BOOKING_LINK_EXPIRED'));
+			return;
+		}
+
 		// availability helper
 		$av_helper = VikBooking::getAvailabilityInstance();
 

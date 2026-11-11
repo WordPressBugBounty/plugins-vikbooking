@@ -525,9 +525,10 @@ foreach ($months_labels as $i => $v) {
 								// add invoice/receipt number if available (taken from booking color tag)
 								if (isset($colortags_map[$rbook['idorder']]) && count($colortags_map[$rbook['idorder']])) {
 									if (isset($colortags_map[$rbook['idorder']]['invoice_number'])) {
-										// invoice number
+										// invoice number and URI
 										$invstyle = isset($colortags_map[$rbook['idorder']]['fontcolor']) ? ' style="color: '.$colortags_map[$rbook['idorder']]['fontcolor'].';"' : '';
-										$cellcont .= ' <a class="vbo-tableaux-invlink"'.$invstyle.' href="'.VBO_SITE_URI.'helpers/invoices/generated/'.$colortags_map[$rbook['idorder']]['invoice_file_name'].'" target="_blank"><i class="'.VikBookingIcons::i('file-text').'"></i> '.$colortags_map[$rbook['idorder']]['invoice_number'].'</a>';
+										$invuri = (new VBOModelMediafiles)->buildInvoiceUrl($colortags_map[$rbook['idorder']]['invoice_file_name']);
+										$cellcont .= ' <a class="vbo-tableaux-invlink"'.$invstyle.' href="' . $invuri . '" target="_blank"><i class="'.VikBookingIcons::i('file-text').'"></i> '.$colortags_map[$rbook['idorder']]['invoice_number'].'</a>';
 									} elseif (isset($colortags_map[$rbook['idorder']]['receipt_number'])) {
 										// receipt number
 										$cellcont .= ' <i class="'.VikBookingIcons::i('file-text-o').'" title="'.JText::translate('VBOFISCRECEIPT').' #'.$colortags_map[$rbook['idorder']]['receipt_number'].'"></i>';

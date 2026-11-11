@@ -295,6 +295,7 @@ if (!empty($order['channel'])) {
 	<?php
 	}
 	?>
+	<?php echo JHtml::fetch('form.token'); ?>
 </form>
 <script type="text/javascript">
 	var refreshing = null;

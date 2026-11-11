@@ -2750,6 +2750,9 @@ JS
 		} catch (Exception $e) {
 			// propagate the error caught
 			throw new Exception(sprintf('[%s] error: %s', __METHOD__, $e->getMessage()), $e->getCode() ?: 500);
+		} finally {
+			// clean up the report temporary directory to ensure we leave no files on disk
+			JFolder::delete($this->report_tmp_path);
 		}
 
 		// when executed through a cron, store an event in the Notifications Center
@@ -2889,6 +2892,9 @@ JS
 		} catch (Exception $e) {
 			// propagate the error caught
 			throw new Exception(sprintf('[%s] error: %s', __METHOD__, $e->getMessage()), $e->getCode() ?: 500);
+		} finally {
+			// clean up the report temporary directory to ensure we leave no files on disk
+			JFolder::delete($this->report_tmp_path);
 		}
 
 		// when executed through a cron, store an event in the Notifications Center
@@ -3181,6 +3187,9 @@ XML;
 		} catch (Exception $e) {
 			// propagate the error caught
 			throw new Exception(sprintf('[%s] error: %s', __METHOD__, $e->getMessage()), $e->getCode() ?: 500);
+		} finally {
+			// clean up the report temporary directory to ensure we leave no files on disk
+			JFolder::delete($this->report_tmp_path);
 		}
 
 		// when executed through a cron, store an event in the Notifications Center
@@ -3256,11 +3265,12 @@ XML;
 		// first off, clean up the report temporary directory to ensure we've got no other files
 		JFolder::delete($this->report_tmp_path);
 
-		// build the temporary XML file name
-		$xml_fname = uniqid('hospedajes_') . '.xml';
+		// build the temporary XML file name and destination path
+		$xml_fname = uniqid('hospedajes_') . bin2hex(random_bytes(4)) . '.xml';
+		$xml_destination = $this->report_tmp_path . DIRECTORY_SEPARATOR . $xml_fname;
 
 		// store the XML file internally
-		$xml_stored = JFile::write($this->report_tmp_path . DIRECTORY_SEPARATOR . $xml_fname, $data['xml']);
+		$xml_stored = JFile::write($xml_destination, $data['xml']);
 
 		if (!$xml_stored) {
 			throw new Exception('Could not store the XML file internally for the data transmission.', 500);
@@ -3282,6 +3292,10 @@ XML;
 		if (!$base64_request) {
 			throw new Exception('Could not read the zip archive containing the XML file into a base64-encoded string for the data transmission.', 500);
 		}
+
+		// get rid of the file(s) just read
+		unlink($xml_destination);
+		unlink($zip_destination);
 
 		// build SOAP message values
 		$codigo_arrendador = $settings['service_arrendador'] ?? '';

@@ -53,12 +53,11 @@ class VikBookingViewTariffs extends JViewVikBooking
 		$roomrows = $dbo->loadAssoc();
 		$q = "SELECT * FROM `#__vikbooking_prices`;";
 		$dbo->setQuery($q);
-		$dbo->execute();
-		$prices = $dbo->getNumRows() > 0 ? $dbo->loadAssocList() : "";
+		$prices = $dbo->loadAssocList();
 		$pnewtar = VikRequest::getString('newdispcost', '', 'request');
 		$pddaysfrom = VikRequest::getInt('ddaysfrom', '', 'request');
 		$pddaysto = VikRequest::getInt('ddaysto', '', 'request');
-		if (!empty($pnewtar) && !empty($pddaysfrom) && is_array($prices)) {
+		if ((JSession::checkToken() || JSession::checkToken('get')) && !empty($pnewtar) && !empty($pddaysfrom) && $prices) {
 			if (empty($pddaysto) || $pddaysfrom == $pddaysto) {
 				foreach ($prices as $pr) {
 					$tmpvarone = VikRequest::getFloat('dprice'.$pr['id'], '', 'request');

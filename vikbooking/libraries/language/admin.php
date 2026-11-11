@@ -8789,6 +8789,21 @@ class VikBookingLanguageAdmin implements JLanguageHandler
 			case 'VBO_GPS_VERIFICATION':
 				$result = __('GPS verification', 'vikbooking');
 				break;
+			case 'VBO_GUESTS_MEDIA_ABOVE_WEBROOT':
+				$result = __('Guests media files above web-root', 'vikbooking');
+				break;
+			case 'VBO_GUESTS_MEDIA_ABOVE_WEBROOT_HELP':
+				$result = __('If enabled, guests related media files (such as invoices or check-in documents) will be stored on a directory above the web-root for security reasons (if writeable).', 'vikbooking');
+				break;
+			case 'VBO_ABOVE_WEBROOT_NOT_WRITEABLE':
+				$result = __('Directory above web-root is not writeable. Please contact your hosting.', 'vikbooking');
+				break;
+			case 'VBO_REVOKE_EXP_BOOK_ACCESS':
+				$result = __('Booking details link expiration', 'vikbooking');
+				break;
+			case 'VBO_REVOKE_EXP_BOOK_ACCESS_HELP':
+				$result = __('Choose how many days after check-out guests can access their booking details through the public link.', 'vikbooking');
+				break;
 		}
 
 		return $result;
