@@ -860,7 +860,7 @@ function vboSearchExtraCost(elem) {
 		<div class="vbo-bookingdet-innertop">
 			<div class="vbo-bookingdet-commands">
 				<div class="vbo-bookingdet-command">
-					<button type="button" class="btn btn-danger" onclick="if (confirm(<?php echo json_encode(JText::translate('VBDELCONFIRM')); ?>)){document.location.href='<?php echo $rmLink; ?>';}"><?php VikBookingIcons::e('trash'); ?> <?php echo $ord['status'] == 'cancelled' ? JText::translate('VBO_PURGERM_RESERVATION') : JText::translate('VBMAINEBUSYDEL'); ?></button>
+					<button type="button" class="btn btn-danger" onclick='if (confirm(<?php echo json_encode(JText::translate('VBDELCONFIRM'), JSON_HEX_APOS | JSON_HEX_AMP); ?>)){document.location.href="<?php echo $rmLink; ?>";}'><?php VikBookingIcons::e('trash'); ?> <?php echo $ord['status'] == 'cancelled' ? JText::translate('VBO_PURGERM_RESERVATION') : JText::translate('VBMAINEBUSYDEL'); ?></button>
 				</div>
 			</div>
 			<div class="vbo-bookingdet-tabs">

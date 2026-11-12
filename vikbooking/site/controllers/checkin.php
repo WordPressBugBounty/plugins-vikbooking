@@ -33,7 +33,7 @@ class VikBookingControllerCheckin extends JControllerAdmin
         }
 
         // gather request values
-        $sid = $app->input->getAlnum('sid', '');
+        $sid = $app->input->getString('sid', '');
         $ts = $app->input->getUInt('ts', 0);
         $pad_ratio = $app->input->getUInt('pad_ratio', 1);
         $pad_width = $app->input->getUInt('pad_width', 0);
@@ -138,7 +138,7 @@ class VikBookingControllerCheckin extends JControllerAdmin
         }
 
         // gather request values
-        $sid = $app->input->getAlnum('sid', '');
+        $sid = $app->input->getString('sid', '');
         $ts = $app->input->getUInt('ts', 0);
         $guests = $app->input->get('guests', [], 'array');
 
@@ -208,7 +208,7 @@ class VikBookingControllerCheckin extends JControllerAdmin
         }
 
         // gather booking and pax-field request values
-        $sid  = $app->input->getAlnum('sid', '');
+        $sid  = $app->input->getString('sid', '');
         $ts   = $app->input->getUInt('ts', 0);
         $type = $app->input->getString('type', '');
         $call = $app->input->getString('call', '');

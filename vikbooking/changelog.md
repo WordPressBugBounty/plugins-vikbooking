@@ -1,5 +1,11 @@
 # Changelog
 
+## 1.8.22
+
+*Release date - 12 November 2026*
+
+- Minor bug fix for alphanumeric string filter stripping hyphen characters during pre-check-in.
+
 ## 1.8.21
 
 *Release date - 11 November 2026*
