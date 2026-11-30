@@ -302,6 +302,7 @@ class VikBookingController extends JControllerVikBooking
 			$emailwasfound = false;
 			foreach ($cfields as $cf) {
 				$user_inp_val = strip_tags(VikRequest::getString('vbf' . $cf['id'], '', 'request'));
+				$user_inp_val = str_replace(['[', ']'], ['&#91;', '&#93;'], $user_inp_val);
 				if (intval($cf['isemail']) == 1 && $emailwasfound == false) {
 					$useremail = trim($user_inp_val);
 					if (VikBooking::validEmail($useremail)) {
@@ -380,6 +381,14 @@ class VikBookingController extends JControllerVikBooking
 			$t_first_name = array_pop($nominatives);
 		}
 
+		if (!VikBooking::dayValidTs($pdays, $pcheckin, $pcheckout)) {
+			showSelectVb(JText::translate('VBINCONGRDATA'));
+			return;
+		}
+
+		// normalize stay timestamps
+		list($pcheckin, $pcheckout) = VikBooking::getAvailabilityInstance()->setStayDates(date('Y-m-d', $pcheckin), date('Y-m-d', $pcheckout))->getStayDates(true);
+
 		$secdiff = $pcheckout - $pcheckin;
 		$daysdiff = $secdiff / 86400;
 		if (is_int($daysdiff)) {
@@ -401,7 +410,7 @@ class VikBookingController extends JControllerVikBooking
 			}
 		}
 
-		if (!VikBooking::dayValidTs($pdays, $pcheckin, $pcheckout) || $pdays != $daysdiff) {
+		if ($pdays != $daysdiff) {
 			showSelectVb(JText::translate('VBINCONGRDATA'));
 			return;
 		}
@@ -3289,6 +3298,21 @@ class VikBookingController extends JControllerVikBooking
 				$precheckin_lim_ts = strtotime("+{$precheckin_mind} days 00:00:00");
 				$precheckin = ($precheckin_lim_ts <= $order['checkin'] || ($precheckin_mind === 1 && time() <= $order['checkin']));
 			}
+			if (
+				$precheckin_mind === 0 &&
+				date('Y-m-d', $order['ts']) === date('Y-m-d', $order['checkin']) &&
+				date('Y-m-d') === date('Y-m-d', strtotime('+1 day', $order['checkin'])) &&
+				time() < $order['checkout']
+			) {
+				/**
+				 * Default offset value will allow to save pre-checkin data also on the day
+				 * after the check-in only in case of same-day reservation (last-minute), always
+				 * before the check-out datetime.
+				 * 
+				 * @since 	1.18.23 (J) - 1.8.23 (WP)
+				 */
+				$precheckin = true;
+			}
 		}
 		if (!$precheckin) {
 			// raise error and redirect in case of website or OTA booking
@@ -4462,6 +4486,21 @@ class VikBookingController extends JControllerVikBooking
 				$precheckin_lim_ts = strtotime("+{$precheckin_mind} days 00:00:00");
 				$precheckin = ($precheckin_lim_ts <= $order['checkin'] || ($precheckin_mind === 1 && time() <= $order['checkin']));
 			}
+			if (
+				$precheckin_mind === 0 &&
+				date('Y-m-d', $order['ts']) === date('Y-m-d', $order['checkin']) &&
+				date('Y-m-d') === date('Y-m-d', strtotime('+1 day', $order['checkin'])) &&
+				time() < $order['checkout']
+			) {
+				/**
+				 * Default offset value will allow to save pre-checkin data also on the day
+				 * after the check-in only in case of same-day reservation (last-minute), always
+				 * before the check-out datetime.
+				 * 
+				 * @since 	1.18.23 (J) - 1.8.23 (WP)
+				 */
+				$precheckin = true;
+			}
 		}
 		if (!$precheckin) {
 			VBOHttpDocument::getInstance($app)->close(403, 'Pre-checkin not allowed at this time');
@@ -4543,7 +4582,9 @@ class VikBookingController extends JControllerVikBooking
 				$result = VikBooking::uploadFileFromRequest($file, $dirpath . $customer->docsfolder, 'png,jpg,jpeg,bmp,heic,zip,rar,pdf,doc,docx,rtf,odt,pages,xls,xlsx,csv,ods,numbers,txt,md');
 				// set a valid URL for the uploaded file
 				$result->url = str_replace(DIRECTORY_SEPARATOR, '/', str_replace(VBO_CUSTOMERS_PATH . DIRECTORY_SEPARATOR, VBO_CUSTOMERS_URI, $result->path));
-				// push uploaded file
+				// get rid of the full file path
+				unset($result->path);
+				// push uploaded file data
 				array_push($response['uploads'], $result);
 			}
 

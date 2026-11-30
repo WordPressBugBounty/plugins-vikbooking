@@ -78,6 +78,42 @@ class VBOBookingRegistry
     }
 
     /**
+     * Constructs the object by loading it through its components.
+     * 
+     * @param   int     $timestamp  The booking creation timestamp.
+     * @param   string  $sid        The booking secret identifier.
+     * 
+     * @return  VBOBookingRegistry
+     * 
+     * @throws  Exception
+     * 
+     * @since   1.18.23 (J) - 1.8.23 (WP)
+     */
+    public static function loadFromComponents(int $timestamp, string $sid)
+    {
+        $dbo = JFactory::getDbo();
+
+        $dbo->setQuery(
+            $dbo->getQuery(true)
+                ->select('*')
+                ->from($dbo->qn('#__vikbooking_orders'))
+                ->where($dbo->qn('ts') . ' = ' . (int) $timestamp)
+                ->andWhere([
+                    $dbo->qn('sid') . ' = ' . $dbo->q($sid),
+                    $dbo->qn('idorderota') . ' = ' . $dbo->q($sid),
+                ], 'OR')
+        );
+
+        $booking = $dbo->loadAssoc();
+
+        if (empty($sid) || !$booking) {
+            throw new Exception('Booking not found.', 404);
+        }
+
+        return new static($booking);
+    }
+
+    /**
      * Class constructor.
      * 
      * @param   array   $options    Associative list of booking information to bind.

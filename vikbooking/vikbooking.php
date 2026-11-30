@@ -3,7 +3,7 @@
 Plugin Name:  VikBooking
 Plugin URI:   https://vikwp.com/plugin/vikbooking
 Description:  Certified Booking Engine for Hotels and Accommodations.
-Version:      1.8.22
+Version:      1.8.23
 Author:       E4J s.r.l.
 Author URI:   https://vikwp.com
 License:      GPL2
@@ -97,8 +97,17 @@ add_filter('set-screen-option', array('VikBookingScreen', 'saveOption'), 10, 3);
  */
 add_filter('set_screen_option_vikbooking_list_limit', array('VikBookingScreen', 'saveOption'), 10, 3);
 
-// init Session
-add_action('init', array('JSessionHandler', 'start'), 1);
+/**
+ * Do not start the PHP session at every page load ("init" event),
+ * in order to avoid breaking cached pages for no reasons.
+ * If headers got sent, the PHP session would be broken when the
+ * plugin required to use it. On a healthy installation, this will
+ * produce no changes, but an improvement to caching systems.
+ * 
+ * add_action('init', array('JSessionHandler', 'start'), 1);
+ * 
+ * @since 	1.8.23
+ */
 add_action('wp_logout', array('JSessionHandler', 'destroy'));
 
 // filter page link to rewrite URI

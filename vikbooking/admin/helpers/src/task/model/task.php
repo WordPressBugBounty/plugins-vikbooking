@@ -274,6 +274,20 @@ final class VBOTaskModelTask
                 'instruction' => '(' . implode(' OR ', $qpieces) . ')',
                 'value' => (int) $filters['tag'],
             ];
+        } elseif (($filters['id_tags'] ?? null) && is_array($filters['id_tags'])) {
+            // filter by multiple tags requires different and multiple conditions
+            $qpieces = [];
+            foreach ($filters['id_tags'] as $tagId) {
+                $qpieces[] = $dbo->qn('t.tags') . ' = ' . $dbo->q('[' . $tagId . ']');
+                $qpieces[] = $dbo->qn('t.tags') . ' LIKE ' . $dbo->q('[' . $tagId . ',%');
+                $qpieces[] = $dbo->qn('t.tags') . ' LIKE ' . $dbo->q('%,' . $tagId . ']');
+                $qpieces[] = $dbo->qn('t.tags') . ' LIKE ' . $dbo->q('%,' . $tagId . ',%');
+            }
+
+            $clauses['tags'] = [
+                'instruction' => '(' . implode(' OR ', $qpieces) . ')',
+                'value' => (int) ($filters['id_tags'][0] ?? 0),
+            ];
         }
 
         if ($filters['assignee'] ?? null) {

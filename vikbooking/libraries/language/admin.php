@@ -8804,6 +8804,15 @@ class VikBookingLanguageAdmin implements JLanguageHandler
 			case 'VBO_REVOKE_EXP_BOOK_ACCESS_HELP':
 				$result = __('Choose how many days after check-out guests can access their booking details through the public link.', 'vikbooking');
 				break;
+			case 'VBO_ALTERATION_RQ_OTA_PROCESS_CANC':
+				$result = __('Did you already accept or decline this request directly through the OTA?', 'vikbooking');
+				break;
+			case 'VBO_REMOVE_REQUEST':
+				$result = __('Remove request', 'vikbooking');
+				break;
+			case 'VBO_MODBOOKING_NO_CHANGES':
+				$result = __('No changes to stay details detected.', 'vikbooking');
+				break;
 		}
 
 		return $result;

@@ -96,6 +96,34 @@ class VikBookingAvailability
 	protected $is_front_booking = false;
 
 	/**
+	 * Whether suggestions should only include rooms with rates for the length of stay.
+	 * 
+	 * @var bool
+	 */
+	protected $require_rates = false;
+
+	/**
+	 * Availability of the rooms per day, as last calculated for the suggestions.
+	 * 
+	 * @var array
+	 */
+	protected $availability_calendar = [];
+
+	/**
+	 * First and last day (timestamps) last scanned for the suggestions.
+	 * 
+	 * @var array
+	 */
+	protected $suggestions_window = [];
+
+	/**
+	 * IDs of the rooms fully booked on at least one day of the suggestions window.
+	 * 
+	 * @var array
+	 */
+	protected $window_booked_rooms = [];
+
+	/**
 	 * The warning string occurred.
 	 *
 	 * @var string
@@ -1154,6 +1182,94 @@ class VikBookingAvailability
 	}
 
 	/**
+	 * Finds the closest dates where every requested room party can be assigned to a
+	 * room, according to the occupancy limits and to the units available.
+	 * 
+	 * @param 	array 	$room_ids 	list of room IDs to consider.
+	 * 
+	 * @return 	array 				associative list of date solutions (Y-m-d keys).
+	 * 
+	 * @since 	1.18.23 (J) - 1.8.23 (WP)
+	 */
+	public function findPartyDateSolutions(array $room_ids)
+	{
+		$solutions = $this->findClosestRoomDateSolutions($room_ids);
+
+		foreach ($solutions as $kday => $solution) {
+			// list the rooms compatible with each requested room party
+			$compatible = [];
+			$units = [];
+
+			foreach ($this->room_parties as $index => $rparty) {
+				$compatible[$index] = [];
+				$guests = $rparty['adults'] + $rparty['children'];
+
+				foreach ($solution as $rid => $room) {
+					if ($rparty['adults'] < $room['fromadult'] || $rparty['adults'] > $room['toadult']
+						|| $rparty['children'] < $room['fromchild'] || $rparty['children'] > $room['tochild']
+						|| $guests < $room['mintotpeople'] || $guests > $room['totpeople']) {
+						continue;
+					}
+
+					$compatible[$index][] = $rid;
+					$units[$rid] = (int) min($room['days_av_left']);
+					$solutions[$kday][$rid]['minrooms'] = $units[$rid];
+				}
+			}
+
+			// every room party must get its own unit
+			$assigned = [];
+			foreach (array_keys($compatible) as $index) {
+				$visited = [];
+				if (!$this->assignPartyToRoom($index, $compatible, $units, $assigned, $visited)) {
+					unset($solutions[$kday]);
+					break;
+				}
+			}
+		}
+
+		return $solutions;
+	}
+
+	/**
+	 * Assigns a room party to a room unit, by moving the parties previously assigned
+	 * to other compatible rooms if this is what it takes to fit them all.
+	 * 
+	 * @param 	int 	$index 			the room party index.
+	 * @param 	array 	$compatible 	list of compatible room IDs per party.
+	 * @param 	array 	$units 			units available per room ID.
+	 * @param 	array 	$assigned 		list of party indexes assigned per room ID.
+	 * @param 	array 	$visited 		room IDs already evaluated.
+	 * 
+	 * @return 	bool 					true if the party was assigned.
+	 * 
+	 * @since 	1.18.23 (J) - 1.8.23 (WP)
+	 */
+	private function assignPartyToRoom(int $index, array $compatible, array $units, array &$assigned, array &$visited)
+	{
+		foreach ($compatible[$index] as $rid) {
+			if (isset($visited[$rid])) {
+				continue;
+			}
+			$visited[$rid] = true;
+
+			if (count($assigned[$rid] ?? []) < $units[$rid]) {
+				$assigned[$rid][] = $index;
+				return true;
+			}
+
+			foreach ($assigned[$rid] ?? [] as $key => $other) {
+				if ($this->assignPartyToRoom($other, $compatible, $units, $assigned, $visited)) {
+					$assigned[$rid][$key] = $index;
+					return true;
+				}
+			}
+		}
+
+		return false;
+	}
+
+	/**
 	 * Given a list of unavailable room IDs, yet compatible with the party and LOS requested,
 	 * we build a list of available solutions for booking split stays on the same dates. The
 	 * visibility should be public so that other Views could use just this method.
@@ -1561,6 +1677,11 @@ class VikBookingAvailability
 	 */
 	protected function findClosestRoomDateSolutions($room_ids = [])
 	{
+		// reset the information about the previous calculation
+		$this->availability_calendar = [];
+		$this->suggestions_window = [];
+		$this->window_booked_rooms = [];
+
 		if (!$room_ids) {
 			return [];
 		}
@@ -1597,6 +1718,11 @@ class VikBookingAvailability
 		while ($sug_start_info[0] <= $sug_to_ts) {
 			array_push($groupdays, $sug_start_info[0]);
 			$sug_start_info = getdate(mktime(0, 0, 0, $sug_start_info['mon'], ($sug_start_info['mday'] + 1), $sug_start_info['year']));
+		}
+
+		// store the first and last day of the window (at midnight)
+		if ($groupdays) {
+			$this->suggestions_window = [$groupdays[0], $groupdays[count($groupdays) - 1]];
 		}
 
 		// build suggestions array of dates with some availability for the given rooms
@@ -1639,9 +1765,13 @@ class VikBookingAvailability
 					$room_day = $room;
 					$room_day['units_left'] = $room['units'] - $bfound;
 					$suggestions[$day_key] = $suggestions[$day_key] + [$rid => $room_day];
+				} elseif (!in_array($rid, $this->window_booked_rooms)) {
+					$this->window_booked_rooms[] = $rid;
 				}
 			}
 		}
+
+		$this->availability_calendar = $suggestions;
 
 		if (!$suggestions) {
 			// no available nights found for the prior and next "back and forth" days for the given rooms
@@ -1731,10 +1861,14 @@ class VikBookingAvailability
 				unset($solutions[$arrive_ymd]);
 				continue;
 			}
-			// validate closing dates
-			if (VikBooking::validateClosingDates($sug_in[0], $sug_out[0])) {
+			// validate closing dates and the affected stay components
+			if ($closed = VikBooking::validateClosingDates($sug_in[0], $sug_out[0], 'Y-m-d', true)) {
 				// global closing dates apply over this stay
 				unset($solutions[$arrive_ymd]);
+				if (($closed['checkin'] ?? false) || ($closed['stay'] ?? false)) {
+					// the arrival day is closed, so it should not appear as available
+					unset($this->availability_calendar[$arrive_ymd]);
+				}
 				continue;
 			}
 			// validate restrictions at room level
@@ -1761,8 +1895,55 @@ class VikBookingAvailability
 			return [];
 		}
 
+		// when required, only the rooms with rates for this length of stay can be suggested
+		if ($this->require_rates) {
+			$rated_room_ids = $this->filterRoomsWithRates($room_ids, (int) $tot_nights);
+
+			foreach ($solutions as $arrive_ymd => $roomsol) {
+				$solutions[$arrive_ymd] = array_filter($roomsol, function($rid) use ($rated_room_ids) {
+					return in_array((int) $rid, $rated_room_ids, true);
+				}, ARRAY_FILTER_USE_KEY);
+			}
+
+			// get rid of the dates with no rooms left
+			$solutions = array_filter($solutions);
+		}
+
 		// return the solution alternative dates for all rooms available
 		return $solutions;
+	}
+
+	/**
+	 * Filters the given room IDs by keeping those with at least one rate
+	 * (of any rate plan) defined for the given number of nights.
+	 * 
+	 * @param 	array 	$room_ids 	list of room IDs.
+	 * @param 	int 	$nights 	number of nights of stay.
+	 * 
+	 * @return 	array 				list of room IDs (integers) with rates.
+	 * 
+	 * @since 	1.18.23 (J) - 1.8.23 (WP)
+	 */
+	protected function filterRoomsWithRates(array $room_ids, int $nights)
+	{
+		$room_ids = array_map('intval', $room_ids);
+
+		if (!$room_ids) {
+			return [];
+		}
+
+		$dbo = JFactory::getDbo();
+
+		$dbo->setQuery(
+			$dbo->getQuery(true)
+				->select($dbo->qn('idroom'))
+				->from($dbo->qn('#__vikbooking_dispcost'))
+				->where($dbo->qn('idroom') . ' IN (' . implode(', ', $room_ids) . ')')
+				->where($dbo->qn('days') . ' = ' . $nights)
+				->group($dbo->qn('idroom'))
+		);
+
+		return array_map('intval', (array) $dbo->loadColumn());
 	}
 
 	/**
@@ -1799,9 +1980,16 @@ class VikBookingAvailability
 	 * Given a list of available dates and rooms (solutions), attempts
 	 * to match a party of rooms that fits the party requested.
 	 * 
-	 * @param 	array 	$solutions 	the list of available dates and related rooms.
+	 * Priorities: (1) a single room fitting the whole party, the smallest one,
+	 * (2) no children left without adults, (3) the lowest number of rooms,
+	 * (4) the larger rooms first. The occupancy limits of each room are always met.
+	 * 
+	 * @param 	array 	$solutions 	the list of available dates and related rooms,
+	 * 								with the rooms sorted from the largest one.
 	 * 
 	 * @return 	array 				list of alternative party solutions, if any.
+	 * 
+	 * @since 	1.18.23 (J) - 1.8.23 (WP) guests-rooms allocation logic refactoring.
 	 */
 	protected function matchSolutionsParty($solutions)
 	{
@@ -1809,183 +1997,366 @@ class VikBookingAvailability
 			return [];
 		}
 
+		// count the total number of guests requested
+		$adults   = 0;
+		$children = 0;
+		foreach ($this->room_parties as $rparty) {
+			$adults   += (int) $rparty['adults'];
+			$children += (int) $rparty['children'];
+		}
+
+		if ($adults < 0 || $children < 0 || ($adults + $children) < 1) {
+			return [];
+		}
+
 		// build the list of alternative parties
 		$alternative_parties = [];
 
-		// build list of party guests
-		$party_guests = [
-			'adults'   => 0,
-			'children' => 0,
-		];
-		foreach ($this->room_parties as $rparty) {
-			$party_guests['adults']   += $rparty['adults'];
-			$party_guests['children'] += $rparty['children'];
-		}
+		// many dates share the same availability, so we cache the calculations
+		$cache = [];
 
-		// check if the rooms of each solution can fit the number of guests requested, unset the solution otherwise
 		foreach ($solutions as $kday => $solution) {
-			$solution_guests = [
-				'adults'   => 0,
-				'children' => 0,
-			];
-			foreach ($solution as $rid => $roomsol) {
-				// count minimum units left for this room
-				$room_min_uleft = min($roomsol['days_av_left']);
-				// check if this solution of rooms can allocate all the guests requested
-				if ($roomsol['totpeople'] < ($roomsol['toadult'] + $roomsol['tochild']) && !$party_guests['children']) {
-					// in case of no children requested, we ignore them to avoid adjusting the room capacity
-					$roomsol['tochild'] = 0;
-				}
-				if ($roomsol['totpeople'] < ($roomsol['toadult'] + $roomsol['tochild'])) {
-					/**
-					 * The sum of the max_adults and max_children exceeds the max_guests: lower the adults 
-					 * we can take first (if party children > 0), then the children, until sum=max_guests
-					 */
-					while (($roomsol['toadult'] > 0 || $roomsol['tochild'] > 0)) {
-						if (!$party_guests['children'] && $roomsol['totpeople'] == $roomsol['toadult']) {
-							/**
-							 * When no children requested in the party, we cannot under-utilize rooms.
-							 * Break the loop without lowering the 'toadult'.
-							 */
-							$roomsol['tochild'] = 0;
-							break;
-						}
-						if ($party_guests['children'] && $solution_guests['children'] >= $party_guests['children']) {
-							/**
-							 * If all the children requested were allocated in other solutions,
-							 * we should not under-utilize rooms by reducing the number of adults.
-							 */
-							break;
-						}
-						if ($roomsol['toadult'] > 0 && $party_guests['children'] > 0 && !($roomsol['tochild'] > $party_guests['children'])) {
-							/**
-							 * We lower first the adults that we put in this room, only if there are children in the party 
-							 * and if the children in the party are more than the 'max_children' of this room.
-							 */
-							$roomsol['toadult']--;
-							if ($roomsol['totpeople'] >= ($roomsol['toadult'] + $roomsol['tochild'])) {
-								break;
-							}
-						}
-						if ($roomsol['tochild'] > 0) {
-							// if the max_guests is still greater than the sum of adults+children we take, take out one child
-							$roomsol['tochild']--;
-							if ($roomsol['totpeople'] >= ($roomsol['toadult'] + $roomsol['tochild'])) {
-								break;
-							}
-						}
-						if ($roomsol['toadult'] > 0) {
-							// if even at this point we still have a high sum of guests to take compared to the max_guests, take out again one adult
-							$roomsol['toadult']--;
-							if ($roomsol['totpeople'] >= ($roomsol['toadult'] + $roomsol['tochild'])) {
-								break;
-							}
-						}
-					}
-				}
-				$solution_guests['adults']   += $roomsol['toadult'] * $room_min_uleft;
-				$solution_guests['children'] += $roomsol['tochild'] * $room_min_uleft;
-				// update 'max_adults' and 'max_children' for this solution (for later guests allocation)
-				$solution[$rid]['toadult'] = $roomsol['toadult'];
-				$solution[$rid]['tochild'] = $roomsol['tochild'];
+			// count the units available for the whole stay of each room
+			$units_left = [];
+			foreach ($solution as $rid => $room) {
+				$units_left[$rid] = (int) min($room['days_av_left']);
 			}
 
-			$solutions[$kday] = $solution;
-			if ($solution_guests['adults'] < $party_guests['adults'] || $solution_guests['children'] < $party_guests['children']) {
-				// the guests we can allocate with the solution of this day are not enough: unset the solution
-				unset($solutions[$kday]);
-				continue;
+			$signature = json_encode($units_left);
+
+			if (!isset($cache[$signature])) {
+				// a single (smaller) room is preferred, if capable of fitting all guests
+				$cache[$signature] = $this->findSingleRoomAllocation($solution, $units_left, $adults, $children)
+					?: $this->findMultiRoomAllocation($solution, $units_left, $adults, $children);
 			}
 
-			// if we get to this point we can suggest a booking solution for the party requested, but in different rooms
-			if (!isset($alternative_parties[$kday])) {
-				$alternative_parties[$kday] = [];
-			}
-
-			// re-loop over the rooms in this solution to build the booking solution for this day
-			$guests_allocated = [
-				'adults' => 0,
-				'children' => 0
-			];
-
-			/**
-			 * The rooms available for an alternative booking solutions have been sorted by capacity
-			 * in a descending order to quickly fit the guest party requested. However, if a smaller
-			 * and cheaper room was capable of fitting all guests, we should opt for this solution.
-			 * 
-			 * @since 	1.15.4 (J) - 1.5.9 (WP)
-			 */
-			$smaller_fit_found = false;
-			$smaller_solutions = array_reverse($solution, true);
-			foreach ($smaller_solutions as $rid => $roomsol) {
-				if ($party_guests['adults'] > 0 && $party_guests['adults'] > $roomsol['toadult']) {
-					// too many adults requested for this small room
-					continue;
-				}
-				if ($party_guests['children'] > 0 && $party_guests['children'] > $roomsol['tochild']) {
-					// too many children requested for this small room
-					continue;
-				}
-				if (($party_guests['adults'] + $party_guests['children']) > $roomsol['totpeople']) {
-					// too many guests requested for this small room
-					continue;
-				}
-				// we've got a fitting room which could be smaller
-				$roomsol['guests_allocation'] = [
-					'adults'   => $party_guests['adults'],
-					'children' => $party_guests['children'],
+			// compose the booking solution for this day, if any
+			foreach ($cache[$signature] as list($rid, $room_adults, $room_children)) {
+				$room = $solution[$rid];
+				$room['guests_allocation'] = [
+					'adults'   => $room_adults,
+					'children' => $room_children,
 				];
-				array_push($alternative_parties[$kday], $roomsol);
-				// turn flag on and break the loop
-				$smaller_fit_found = true;
-				break;
-			}
-			if ($smaller_fit_found) {
-				// no need to parse the rooms from the largest to the smallest
-				continue;
-			}
-
-			foreach ($solution as $rid => $roomsol) {
-				// count minimum units left for this room
-				$room_min_uleft = min($roomsol['days_av_left']);
-				// fullfil all the units of this room
-				for ($units_taken = 0; $units_taken < $room_min_uleft; $units_taken++) { 
-					$current_allocation = [
-						'adults' => 0,
-						'children' => 0
-					];
-					if ($guests_allocated['adults'] < $party_guests['adults']) {
-						$humans_taken 	= $roomsol['toadult'];
-						$missing_humans = $party_guests['adults'] - $guests_allocated['adults'];
-						$humans_taken 	= $humans_taken > $missing_humans ? $missing_humans : $humans_taken;
-
-						$current_allocation['adults'] = $humans_taken;
-						$guests_allocated['adults']   += $humans_taken;
-					}
-					if ($guests_allocated['children'] < $party_guests['children']) {
-						$humans_taken 	= $roomsol['tochild'];
-						$missing_humans = $party_guests['children'] - $guests_allocated['children'];
-						$humans_taken 	= $humans_taken > $missing_humans ? $missing_humans : $humans_taken;
-
-						$current_allocation['children'] = $humans_taken;
-						$guests_allocated['children'] 	+= $humans_taken;
-					}
-					$roomsol['guests_allocation'] = $current_allocation;
-					array_push($alternative_parties[$kday], $roomsol);
-					if ($guests_allocated['adults'] >= $party_guests['adults'] && $guests_allocated['children'] >= $party_guests['children']) {
-						// we have allocated all guests, exit the for-loop
-						break;
-					}
-				}
-				if ($guests_allocated['adults'] >= $party_guests['adults'] && $guests_allocated['children'] >= $party_guests['children']) {
-					//we have allocated all guests with this solution, no need to loop over other rooms available in this day.
-					break;
-				}
+				$alternative_parties[$kday][] = $room;
 			}
 		}
 
 		// return the alternative parties found, if any
 		return $alternative_parties;
+	}
+
+	/**
+	 * Looks for the smallest room capable of fitting all guests.
+	 * 
+	 * @param 	array 	$solution 		associative list of rooms, largest first.
+	 * @param 	array 	$units_left 	associative list of units available per room.
+	 * @param 	int 	$adults 		total number of adults.
+	 * @param 	int 	$children 		total number of children.
+	 * 
+	 * @return 	array 					list with one [room ID, adults, children], or empty.
+	 * 
+	 * @since 	1.18.23 (J) - 1.8.23 (WP)
+	 */
+	private function findSingleRoomAllocation(array $solution, array $units_left, int $adults, int $children)
+	{
+		foreach (array_reverse($solution, true) as $rid => $room) {
+			$bounds = $this->getRoomOccupancyBounds($room);
+
+			if ($units_left[$rid] > 0 && $bounds && $this->canHostParty($bounds, $adults, $children)) {
+				return [[$rid, $adults, $children]];
+			}
+		}
+
+		return [];
+	}
+
+	/**
+	 * Looks for the best combination of rooms to split the party into.
+	 * 
+	 * @param 	array 	$solution 		associative list of rooms, largest first.
+	 * @param 	array 	$units_left 	associative list of units available per room.
+	 * @param 	int 	$adults 		total number of adults.
+	 * @param 	int 	$children 		total number of children.
+	 * 
+	 * @return 	array 					list of [room ID, adults, children], or empty.
+	 * 
+	 * @since 	1.18.23 (J) - 1.8.23 (WP)
+	 */
+	private function findMultiRoomAllocation(array $solution, array $units_left, int $adults, int $children)
+	{
+		// first attempt with at least one adult in every room, then relax this rule
+		foreach ([1, 0] as $min_adults) {
+			// build the list of usable room types
+			$types = [];
+			$tot_units = 0;
+			foreach ($solution as $rid => $room) {
+				$bounds = $this->getRoomOccupancyBounds($room, $min_adults);
+				if ($bounds && $units_left[$rid] > 0) {
+					$types[] = [
+						'rid'    => $rid,
+						'units'  => $units_left[$rid],
+						'bounds' => $bounds,
+					];
+					$tot_units += $units_left[$rid];
+				}
+			}
+
+			// every room must host at least one guest (or one adult)
+			$max_rooms = min($tot_units, $min_adults ? $adults : ($adults + $children));
+
+			if ($max_rooms < 1) {
+				continue;
+			}
+
+			$capacities = $this->getRemainingCapacities($types, $max_rooms);
+
+			// safety limit for the search with very large inventories
+			$budget = 100000;
+
+			// try with the lowest number of rooms first
+			for ($tot_rooms = 1; $tot_rooms <= $max_rooms; $tot_rooms++) {
+				$empty = ['al' => 0, 'au' => 0, 'cl' => 0, 'cu' => 0, 'gl' => 0, 'gu' => 0];
+				$rooms = $this->searchRoomCombination($types, $capacities, 0, $tot_rooms, $empty, $adults, $children, $budget);
+
+				if ($rooms !== null) {
+					return $this->distributePartyGuests($rooms, $adults, $children);
+				}
+			}
+		}
+
+		return [];
+	}
+
+	/**
+	 * Returns the occupancy limits of a room for adults (a), children (c) and total
+	 * guests (g), as lower (l) and upper (u) bounds. A room is never left empty.
+	 * 
+	 * @param 	array 	$room 			the room record.
+	 * @param 	int 	$min_adults 	minimum number of adults to force.
+	 * 
+	 * @return 	?array 					the occupancy bounds, or null if not satisfiable.
+	 * 
+	 * @since 	1.18.23 (J) - 1.8.23 (WP)
+	 */
+	private function getRoomOccupancyBounds(array $room, int $min_adults = 0)
+	{
+		return $this->tightenOccupancyBounds([
+			'al' => max((int) $room['fromadult'], $min_adults),
+			'au' => (int) $room['toadult'],
+			'cl' => (int) $room['fromchild'],
+			'cu' => (int) $room['tochild'],
+			'gl' => max((int) $room['mintotpeople'], 1),
+			'gu' => (int) $room['totpeople'],
+		]);
+	}
+
+	/**
+	 * Reduces the occupancy bounds to the values that can actually be reached. This is
+	 * what makes it possible to validate a group of rooms by just summing their bounds.
+	 * 
+	 * @param 	array 	$b 	the occupancy bounds.
+	 * 
+	 * @return 	?array 		the adjusted bounds, or null if not satisfiable.
+	 * 
+	 * @since 	1.18.23 (J) - 1.8.23 (WP)
+	 */
+	private function tightenOccupancyBounds(array $b)
+	{
+		$b['au'] = min($b['au'], $b['gu'] - $b['cl']);
+		$b['cu'] = min($b['cu'], $b['gu'] - $b['al']);
+		$b['al'] = max($b['al'], $b['gl'] - $b['cu']);
+		$b['cl'] = max($b['cl'], $b['gl'] - $b['au']);
+		$b['gu'] = min($b['gu'], $b['au'] + $b['cu']);
+		$b['gl'] = max($b['gl'], $b['al'] + $b['cl']);
+
+		if ($b['al'] > $b['au'] || $b['cl'] > $b['cu'] || $b['gl'] > $b['gu']) {
+			return null;
+		}
+
+		return $b;
+	}
+
+	/**
+	 * Tells whether the (summed) occupancy bounds allow to host the given guests.
+	 * 
+	 * @param 	array 	$b 			the occupancy bounds of one or more rooms.
+	 * @param 	int 	$adults 	number of adults.
+	 * @param 	int 	$children 	number of children.
+	 * 
+	 * @return 	bool
+	 * 
+	 * @since 	1.18.23 (J) - 1.8.23 (WP)
+	 */
+	private function canHostParty(array $b, int $adults, int $children)
+	{
+		$guests = $adults + $children;
+
+		return $adults >= $b['al'] && $adults <= $b['au']
+			&& $children >= $b['cl'] && $children <= $b['cu']
+			&& $guests >= $b['gl'] && $guests <= $b['gu'];
+	}
+
+	/**
+	 * For each position in the list of room types, calculates the highest capacity
+	 * that N rooms taken from that position onwards could offer.
+	 * 
+	 * @param 	array 	$types 		list of room types.
+	 * @param 	int 	$max_rooms 	maximum number of rooms to consider.
+	 * 
+	 * @return 	array 				[type index][bound key][number of rooms] => capacity.
+	 * 
+	 * @since 	1.18.23 (J) - 1.8.23 (WP)
+	 */
+	private function getRemainingCapacities(array $types, int $max_rooms)
+	{
+		$capacities = [];
+		$values = ['au' => [], 'cu' => [], 'gu' => []];
+
+		for ($i = count($types) - 1; $i >= 0; $i--) {
+			foreach ($values as $key => $list) {
+				$list = array_merge($list, array_fill(0, min($types[$i]['units'], $max_rooms), $types[$i]['bounds'][$key]));
+				rsort($list);
+				$values[$key] = array_slice($list, 0, $max_rooms);
+
+				$sum = 0;
+				$capacities[$i][$key] = [0];
+				foreach ($values[$key] as $value) {
+					$capacities[$i][$key][] = $sum += $value;
+				}
+			}
+		}
+
+		return $capacities;
+	}
+
+	/**
+	 * Recursively looks for a combination of an exact number of rooms able to host
+	 * the party, by taking as many units as possible of the larger room types first.
+	 * 
+	 * @param 	array 	$types 			list of room types.
+	 * @param 	array 	$capacities 	see getRemainingCapacities().
+	 * @param 	int 	$index 			current room type index.
+	 * @param 	int 	$slots 			number of rooms still to be picked.
+	 * @param 	array 	$sum 			summed bounds of the rooms picked so far.
+	 * @param 	int 	$adults 		total number of adults.
+	 * @param 	int 	$children 		total number of children.
+	 * @param 	int 	$budget 		remaining number of attempts.
+	 * 
+	 * @return 	?array 					list of rooms picked, or null if none.
+	 * 
+	 * @since 	1.18.23 (J) - 1.8.23 (WP)
+	 */
+	private function searchRoomCombination(array $types, array $capacities, int $index, int $slots, array $sum, int $adults, int $children, int &$budget)
+	{
+		if (!$slots) {
+			return $this->canHostParty($sum, $adults, $children) ? [] : null;
+		}
+
+		$guests = $adults + $children;
+
+		// abort in case of no more room types, or if there is no way to succeed
+		if (--$budget < 0
+			|| !isset($types[$index])
+			|| !isset($capacities[$index]['gu'][$slots])
+			|| $sum['al'] > $adults
+			|| $sum['cl'] > $children
+			|| $sum['gl'] > $guests
+			|| $sum['au'] + $capacities[$index]['au'][$slots] < $adults
+			|| $sum['cu'] + $capacities[$index]['cu'][$slots] < $children
+			|| $sum['gu'] + $capacities[$index]['gu'][$slots] < $guests
+		) {
+			return null;
+		}
+
+		for ($take = min($types[$index]['units'], $slots); $take >= 0; $take--) {
+			$next = $sum;
+			foreach ($types[$index]['bounds'] as $key => $value) {
+				$next[$key] += $value * $take;
+			}
+
+			$rooms = $this->searchRoomCombination($types, $capacities, $index + 1, $slots - $take, $next, $adults, $children, $budget);
+
+			if ($rooms !== null) {
+				return array_merge(array_fill(0, $take, $types[$index]), $rooms);
+			}
+		}
+
+		return null;
+	}
+
+	/**
+	 * Distributes the guests over the rooms picked, by filling the larger rooms first,
+	 * while reserving the guests needed by the rooms that follow. The rooms passed
+	 * must be able to host the party.
+	 * 
+	 * @param 	array 	$rooms 		list of rooms picked, largest first.
+	 * @param 	int 	$adults 	total number of adults.
+	 * @param 	int 	$children 	total number of children.
+	 * 
+	 * @return 	array 				list of [room ID, adults, children].
+	 * 
+	 * @since 	1.18.23 (J) - 1.8.23 (WP)
+	 */
+	private function distributePartyGuests(array $rooms, int $adults, int $children)
+	{
+		// summed bounds of all rooms
+		$rest = ['al' => 0, 'au' => 0, 'cl' => 0, 'cu' => 0, 'gl' => 0, 'gu' => 0];
+		foreach ($rooms as $room) {
+			foreach ($room['bounds'] as $key => $value) {
+				$rest[$key] += $value;
+			}
+		}
+
+		// when some rooms can be without adults, reserve one adult for as many rooms as possible
+		foreach ($rooms as $i => $room) {
+			if ($room['bounds']['al'] > 0) {
+				continue;
+			}
+
+			$bounds = $this->tightenOccupancyBounds(array_merge($room['bounds'], ['al' => 1]));
+			if (!$bounds) {
+				continue;
+			}
+
+			$attempt = $rest;
+			foreach ($bounds as $key => $value) {
+				$attempt[$key] += $value - $room['bounds'][$key];
+			}
+
+			if ($this->canHostParty($attempt, $adults, $children)) {
+				$rooms[$i]['bounds'] = $bounds;
+				$rest = $attempt;
+			}
+		}
+
+		$allocation = [];
+
+		foreach ($rooms as $room) {
+			$b = $room['bounds'];
+
+			// exclude the current room from the remaining capacity
+			foreach ($b as $key => $value) {
+				$rest[$key] -= $value;
+			}
+
+			// limits for this room which allow the next rooms to host all other guests
+			$min_adults   = max($b['al'], $adults - $rest['au']);
+			$max_adults   = min($b['au'], $adults - $rest['al']);
+			$min_children = max($b['cl'], $children - $rest['cu']);
+			$max_children = min($b['cu'], $children - $rest['cl']);
+			$max_guests   = min($b['gu'], $adults + $children - $rest['gl'], $max_adults + $max_children);
+
+			// fill the room as much as possible, with adults first
+			$room_adults   = min($max_adults, $max_guests - $min_children);
+			$room_children = $max_guests - $room_adults;
+
+			$allocation[] = [$room['rid'], $room_adults, $room_children];
+
+			$adults   -= $room_adults;
+			$children -= $room_children;
+		}
+
+		return $allocation;
 	}
 
 	/**
@@ -2441,6 +2812,62 @@ class VikBookingAvailability
 		}
 
 		return $this->ignore_restrictions;
+	}
+
+	/**
+	 * Sets and returns the flag to only suggest rooms with rates defined for the length
+	 * of stay. Meant for front-end bookings, as manual reservations can use custom rates.
+	 * 
+	 * @param 	?bool 	$set 	the boolean status to set.
+	 * 
+	 * @return 	bool 			the current status.
+	 * 
+	 * @since 	1.18.23 (J) - 1.8.23 (WP)
+	 */
+	public function requireRates($set = null)
+	{
+		if (is_bool($set)) {
+			$this->require_rates = $set;
+		}
+
+		return $this->require_rates;
+	}
+
+	/**
+	 * Returns the rooms availability per day (Y-m-d => room ID => room record with
+	 * "units_left"), as calculated by the last search for date or party suggestions.
+	 * 
+	 * @return 	array
+	 * 
+	 * @since 	1.18.23 (J) - 1.8.23 (WP)
+	 */
+	public function getAvailabilityCalendar()
+	{
+		return $this->availability_calendar;
+	}
+
+	/**
+	 * Returns the first and last day timestamps scanned by the last search for suggestions.
+	 * 
+	 * @return 	array 	two timestamps, or an empty array.
+	 * 
+	 * @since 	1.18.23 (J) - 1.8.23 (WP)
+	 */
+	public function getSuggestionsWindow()
+	{
+		return $this->suggestions_window;
+	}
+
+	/**
+	 * Returns the IDs of the rooms fully booked on at least one day of the last window.
+	 * 
+	 * @return 	array
+	 * 
+	 * @since 	1.18.23 (J) - 1.8.23 (WP)
+	 */
+	public function getWindowBookedRooms()
+	{
+		return $this->window_booked_rooms;
 	}
 
 	/**

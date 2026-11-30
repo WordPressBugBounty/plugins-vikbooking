@@ -249,12 +249,29 @@ class VBOChatUserAi extends VBOChatUseraware implements VBOChatNotifiable
      * Checks whether the VCM install owns AI capabilities.
      * 
      * @return  bool
+     * 
+     * @since   1.18.23 (J) - 1.8.23 (WP) added support to dedicated service setting.
      */
     public static function isSupported()
     {
         // enabled by default, only if the Channel Manager is installed with active AI support
-        return class_exists('VikChannelManager')
-            && defined('VikChannelManagerConfig::AI')
-            && VikChannelManager::getChannel(VikChannelManagerConfig::AI);
+        if (!class_exists('VikChannelManager') || !defined('VikChannelManagerConfig::AI')) {
+            return false;
+        }
+
+        // load AI service
+        $aiService = VikChannelManager::getChannel(VikChannelManagerConfig::AI);
+        if (!$aiService) {
+            return false;
+        }
+
+        // load configured service settings
+        $aiSettings = !empty($aiService['settings']) && is_scalar($aiService['settings']) ? (array) json_decode($aiService['settings'], true) : ($aiService['settings'] ?? []);
+        if (isset($aiSettings['chatbot']) && empty($aiSettings['chatbot']['value'])) {
+            // chatbot capability exists, but was explicitely turned off
+            return false;
+        }
+
+        return true;
     }
 }

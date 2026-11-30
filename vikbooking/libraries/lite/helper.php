@@ -239,7 +239,7 @@ class VikBookingLiteHelper
 
 			$data = new stdClass;
 			$data->name    = $this->app->input->get('name', '', 'string');
-			$data->poplink = $this->app->input->get('poplink', '', 'string');
+			$data->poplink = (string) filter_var($this->app->input->get('poplink', '', 'string'), FILTER_VALIDATE_URL);
 			$data->id      = $this->app->input->get('id', 0, 'uint');
 
 			$db->updateObject('#__vikbooking_custfields', $data, 'id');

@@ -265,7 +265,7 @@ var vboMapMons'.$module_id.' = ["'.self::applySubstr(JText::translate('VBMONTHON
 					$label_in = $label;
 				}
 				// build final link tag
-				$label = $label_out . '<a href="' . $field->poplink . '" target="_blank">' . $label_in . '</a>';
+				$label = $label_out . '<a href="' . JHtml::fetch('esc_url', $field->poplink) . '" target="_blank">' . htmlentities($label_in) . '</a>';
 			}
 
 			return $label;

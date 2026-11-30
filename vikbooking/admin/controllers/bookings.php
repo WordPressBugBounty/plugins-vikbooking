@@ -1384,4 +1384,54 @@ class VikBookingControllerBookings extends JControllerAdmin
             'success' => true,
         ]);
     }
+
+    /**
+     * Cancels (deletes) a reservation alteration request record.
+     * 
+     * @return  void
+     * 
+     * @since   1.18.23 (J) - 1.8.23 (WP)
+     */
+    public function cancel_reservation_alteration_request()
+    {
+        $app = JFactory::getApplication();
+
+        if (!JSession::checkToken() && !JSession::checkToken('get')) {
+            VBOHttpDocument::getInstance($app)->close(403, JText::translate('JINVALID_TOKEN'));
+        }        
+
+        // gather request values
+        $bookingId = $app->input->getUInt('bid', 0);
+        $alterationId = $app->input->getUInt('alteration_id', 0);
+
+        if (!$bookingId || !$alterationId) {
+            VBOHttpDocument::getInstance($app)->close(400, 'Missing booking or alteration ID.');
+        }
+
+        // access model
+        $model = VBOMvcModel::getInstance('alterationrequest');
+
+        try {
+            // load booking registry
+            $registry = VBOBookingRegistry::getInstance(['id' => $bookingId]);
+
+            // load reservation alteration request record
+            $alterationRequest = $model->getItem($alterationId);
+            if (!$alterationRequest) {
+                throw new Exception('Could not find the reservation alteration request record requested.', 404);
+            }
+
+            // remove alteration request record
+            $model->removeAlterationRecord($registry, $alterationRequest);
+
+            // set success message
+            $app->enqueueMessage(JText::translate('RESUPDATED'), 'success');
+        } catch (Exception $e) {
+            $app->enqueueMessage($e->getMessage(), 'error');
+        }
+
+        // process completed
+        $app->redirect('index.php?option=com_vikbooking&task=editorder&cid[]=' . $bookingId);
+        $app->close();
+    }
 }

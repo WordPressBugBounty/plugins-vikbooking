@@ -3378,9 +3378,9 @@ class VikBookingController extends JControllerVikBooking
 			VBOHttpDocument::getInstance()->close(403, JText::translate('JERROR_ALERTNOAUTHOR'));
 		}
 
-		$ids = VikRequest::getVar('cid', array(0));
-		if (@count($ids)) {
-			$dbo = JFactory::getDBO();
+		$ids = array_filter(array_map('intval', VikRequest::getVar('cid', array(0))));
+		if ($ids) {
+			$dbo = JFactory::getDbo();
 			foreach ($ids as $d) {
 				$q = "DELETE FROM `#__vikbooking_tmplock` WHERE `id`=".$dbo->quote($d).";";
 				$dbo->setQuery($q);
@@ -8842,17 +8842,31 @@ class VikBookingController extends JControllerVikBooking
 		$pcont = VikRequest::getString('cont', '', 'request', VIKREQUEST_ALLOWRAW);
 		$pajax = VikRequest::getInt('ajax', 0, 'request');
 
+		// support URL-encoded paths
+		$fpath = realpath(is_file($fpath) ? $fpath : urldecode($fpath));
+		$fpath = $fpath && is_file($fpath) ? $fpath : '';
+
+		// list of allowed (base) paths matching the requested path
+		$allowedPaths = [
+			VBO_ADMIN_PATH,
+			VBO_SITE_PATH,
+			VCM_ADMIN_PATH,
+			VCM_SITE_PATH,
+		];
+		$matchingPath = array_filter($allowedPaths, function($basePath) use ($fpath) {
+			return strpos($fpath, $basePath) === 0;
+		});
+		if (!$matchingPath) {
+			// disallow editing third-party plugin files
+			$fpath = '';
+		}
+
 		// default status
 		$result = [
 			'status'  => 0,
 			'message' => 'Generic error',
 		];
 
-		$exists = file_exists($fpath) ? true : false;
-		if (!$exists) {
-			$fpath = urldecode($fpath);
-		}
-		$fpath = file_exists($fpath) ? $fpath : '';
 		if (!empty($fpath)) {
 			$fp = fopen($fpath, 'wb');
 			$byt = (int) fwrite($fp, $pcont);
@@ -8905,6 +8919,10 @@ class VikBookingController extends JControllerVikBooking
 
 	public function edittmplfile()
 	{
+		if (!JFactory::getUser()->authorise('core.vbo.global', 'com_vikbooking')) {
+			VBOHttpDocument::getInstance()->close(403, JText::translate('JERROR_ALERTNOAUTHOR'));
+		}
+
 		// this view should be rendered through AJAX
 		VikRequest::setVar('view', VikRequest::getCmd('view', 'edittmplfile'));
 
@@ -10559,11 +10577,20 @@ class VikBookingController extends JControllerVikBooking
 		exit;
 	}
 
-	public function loadsmsbalance() {
-		//to be called via ajax
+	public function loadsmsbalance()
+	{
+		if (!JSession::checkToken() && !JSession::checkToken('get')) {
+			VBOHttpDocument::getInstance()->close(403, JText::translate('JINVALID_TOKEN'));
+		}
+
+		if (!JFactory::getUser()->authorise('core.vbo.global', 'com_vikbooking')) {
+			VBOHttpDocument::getInstance()->close(403, JText::translate('JERROR_ALERTNOAUTHOR'));
+		}
+
+		// to be called via ajax
 		$html = 'Error1 [N/A]';
 		$sms_api = VikBooking::getSMSAPIClass();
-		if (file_exists(VBO_ADMIN_PATH.DIRECTORY_SEPARATOR.'smsapi'.DIRECTORY_SEPARATOR.$sms_api)) {
+		if (is_file(VBO_ADMIN_PATH.DIRECTORY_SEPARATOR.'smsapi'.DIRECTORY_SEPARATOR.$sms_api)) {
 			require_once(VBO_ADMIN_PATH.DIRECTORY_SEPARATOR.'smsapi'.DIRECTORY_SEPARATOR.$sms_api);
 			$sms_obj = new VikSmsApi(array(), VikBooking::getSMSParams());
 			if (method_exists('VikSmsApi', 'estimate')) {
@@ -10581,10 +10608,19 @@ class VikBookingController extends JControllerVikBooking
 		exit;
 	}
 
-	public function loadsmsparams() {
-		//to be called via ajax
+	public function loadsmsparams()
+	{
+		if (!JSession::checkToken() && !JSession::checkToken('get')) {
+			VBOHttpDocument::getInstance()->close(403, JText::translate('JINVALID_TOKEN'));
+		}
+
+		if (!JFactory::getUser()->authorise('core.vbo.global', 'com_vikbooking')) {
+			VBOHttpDocument::getInstance()->close(403, JText::translate('JERROR_ALERTNOAUTHOR'));
+		}
+
+		// to be called via ajax
 		$html = '---------';
-		$phpfile = VikRequest::getString('phpfile', '', 'request');
+		$phpfile = basename(VikRequest::getString('phpfile', '', 'request'));
 		if (!empty($phpfile)) {
 			$sms_api = VikBooking::getSMSAPIClass();
 			$sms_params = $sms_api == $phpfile ? VikBooking::getSMSParams(false) : '';
@@ -10594,10 +10630,19 @@ class VikBookingController extends JControllerVikBooking
 		exit;
 	}
 
-	public function loadcronparams() {
-		//to be called via ajax
+	public function loadcronparams()
+	{
+		if (!JSession::checkToken() && !JSession::checkToken('get')) {
+			VBOHttpDocument::getInstance()->close(403, JText::translate('JINVALID_TOKEN'));
+		}
+
+		if (!JFactory::getUser()->authorise('core.vbo.management', 'com_vikbooking')) {
+			VBOHttpDocument::getInstance()->close(403, JText::translate('JERROR_ALERTNOAUTHOR'));
+		}
+
+		// to be called via ajax
 		$html = '---------';
-		$phpfile = VikRequest::getString('phpfile', '', 'request');
+		$phpfile = basename(VikRequest::getString('phpfile', '', 'request'));
 		if (!empty($phpfile)) {
 			$html = VikBooking::displayCronParameters($phpfile);
 		}
@@ -10605,10 +10650,19 @@ class VikBookingController extends JControllerVikBooking
 		exit;
 	}
 
-	public function loadpaymentparams() {
-		//to be called via ajax
+	public function loadpaymentparams()
+	{
+		if (!JSession::checkToken() && !JSession::checkToken('get')) {
+			VBOHttpDocument::getInstance()->close(403, JText::translate('JINVALID_TOKEN'));
+		}
+
+		if (!JFactory::getUser()->authorise('core.vbo.global', 'com_vikbooking')) {
+			VBOHttpDocument::getInstance()->close(403, JText::translate('JERROR_ALERTNOAUTHOR'));
+		}
+
+		// to be called via ajax
 		$html = '<p>---------</p>';
-		$phpfile = VikRequest::getString('phpfile', '', 'request');
+		$phpfile = basename(VikRequest::getString('phpfile', '', 'request'));
 		if (!empty($phpfile)) {
 			$html = VikBooking::displayPaymentParameters($phpfile);
 		}
@@ -10617,8 +10671,16 @@ class VikBookingController extends JControllerVikBooking
 	}
 
 	public function setbookingtag() {
-		//to be called via ajax
-		$dbo = JFactory::getDBO();
+		if (!JSession::checkToken()) {
+			VBOHttpDocument::getInstance()->close(403, JText::translate('JINVALID_TOKEN'));
+		}
+
+		if (!JFactory::getUser()->authorise('core.vbo.bookings', 'com_vikbooking')) {
+			VBOHttpDocument::getInstance()->close(403, JText::translate('JERROR_ALERTNOAUTHOR'));
+		}
+
+		// to be called via ajax
+		$dbo = JFactory::getDbo();
 		$pidorder = VikRequest::getInt('idorder', '', 'request');
 		$ptagkey = VikRequest::getInt('tagkey', '', 'request');
 		if (!empty($pidorder) && $ptagkey >= 0) {
@@ -11901,6 +11963,15 @@ jQuery(".' . $selector . '").hover(function() {
 
 	public function alterbooking()
 	{
+		if (!JSession::checkToken()) {
+			// missing CSRF-proof token
+			VBOHttpDocument::getInstance()->close(403, JText::translate('JINVALID_TOKEN'));
+		}
+
+		if (!JFactory::getUser()->authorise('core.vbo.bookings', 'com_vikbooking')) {
+			VBOHttpDocument::getInstance()->close(403, JText::translate('JERROR_ALERTNOAUTHOR'));
+		}
+
 		$dbo = JFactory::getDbo();
 		$app = JFactory::getApplication();
 		$user = JFactory::getUser();
@@ -11919,11 +11990,6 @@ jQuery(".' . $selector . '").hover(function() {
 		$pidroom = VikRequest::getInt('idroom', 0, 'request');
 		$pfromdate = VikRequest::getString('fromdate', '', 'request');
 		$ptodate = VikRequest::getString('todate', '', 'request');
-		$pdebug = VikRequest::getInt('e4j_debug', 0, 'request');
-		if ($pdebug == 1) {
-			echo 'e4j.error.'.print_r($app->input->post->getArray(), true);
-			exit;
-		}
 
 		$nowdf = VikBooking::getDateFormat(true);
 		if ($nowdf == "%d/%m/%Y") {

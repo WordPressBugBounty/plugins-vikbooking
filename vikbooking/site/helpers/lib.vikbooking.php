@@ -5078,7 +5078,7 @@ class VikBooking
 		return $optcostspcent;
 	}
 
-	public static function dayValidTs($days, $first, $second)
+	public static function dayValidTs(int $days, int $first, int $second)
 	{
 		$secdiff = $second - $first;
 		$daysdiff = $secdiff / 86400;
@@ -5803,10 +5803,10 @@ class VikBooking
 		$create_date = date(str_replace("/", $datesep, $df) . ' H:i', $order_info['ts']);
 		$checkin_date = date(str_replace("/", $datesep, $df) . ' H:i', $order_info['checkin']);
 		$checkout_date = date(str_replace("/", $datesep, $df) . ' H:i', $order_info['checkout']);
-		$customer_info = nl2br($order_info['custdata']);
+		$customer_info = nl2br(str_replace(['[', ']'], ['&#91;', '&#93;'], strip_tags($order_info['custdata'])));
 		$company_logo = '';
 		if (!empty($sitelogo) && is_file(VBO_ADMIN_PATH . DIRECTORY_SEPARATOR . 'resources'. DIRECTORY_SEPARATOR . $sitelogo)) {
-			$company_logo = '<img src="' . VBO_ADMIN_URI . 'resources/' . $sitelogo . '" alt="' . $company_name . '" />';
+			$company_logo = '<img src="' . VBO_ADMIN_URI . 'resources/' . $sitelogo . '" alt="' . htmlspecialchars((string) $company_name, ENT_QUOTES, 'UTF-8') . '" />';
 		}
 		if ($order_info['status'] == 'cancelled') {
 			$confirmnumber = '';
@@ -12322,12 +12322,17 @@ class VikBooking
 		$params = is_string($params) ? json_decode($params, true) : $params;
 		$params = is_array($params) ? $params : [];
 
-		if (empty($pfile) || !is_file(VBO_ADMIN_PATH . DIRECTORY_SEPARATOR . 'smsapi' . DIRECTORY_SEPARATOR . $pfile)) {
+		// restrict SMS driver filename
+		$base_dir = realpath(VBO_ADMIN_PATH . DIRECTORY_SEPARATOR . 'smsapi');
+		$pfile    = basename($pfile, '.php') . '.php';
+		$path     = $base_dir ? realpath($base_dir . DIRECTORY_SEPARATOR . $pfile) : false;
+
+		if (!$path || !is_file($path) || strpos($path, $base_dir . DIRECTORY_SEPARATOR) !== 0) {
 			return $html;
 		}
 
 		// attempt to load the class file
-		require_once(VBO_ADMIN_PATH . DIRECTORY_SEPARATOR . 'smsapi' . DIRECTORY_SEPARATOR . $pfile);
+		require_once $path;
 
 		if (!class_exists('VikSmsApi') || !method_exists('VikSmsApi', 'getAdminParameters')) {
 			return $html;
@@ -12336,7 +12341,7 @@ class VikBooking
 		// load the gateway parameters
 		$config = VikSmsApi::getAdminParameters();
 
-		if (!is_array($config) || !count($config)) {
+		if (!is_array($config) || !$config) {
 			return $html;
 		}
 
@@ -12667,7 +12672,7 @@ class VikBooking
 	 * @param 	string 	$dest 		The destination path.
 	 * @param 	string 	$filters 	A string (or a regex) containing the allowed extensions.
 	 *
-	 * @return 	array 	The uploading result.
+	 * @return 	object 	The uploading result object.
 	 *
 	 * @throws  RuntimeException
 	 * 

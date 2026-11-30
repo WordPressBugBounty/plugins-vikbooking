@@ -86,7 +86,6 @@ if ($nowdf == "%d/%m/%Y") {
 }
 $currencysymb = VikBooking::getCurrencySymb();
 
-$pdebug = VikRequest::getInt('e4j_debug', '', 'request');
 $session = JFactory::getSession();
 $show_type = $session->get('vbUnitsShowType', '');
 $mnum = $session->get('vbOvwMnum', '1');
@@ -1251,7 +1250,6 @@ var hovtimer;
 var hovtip = false;
 var vbodialogorph_on = false;
 var isdragging = false;
-var debug_mode = '<?php echo $pdebug; ?>';
 var bctags_count = <?php echo count($colortags); ?>;
 var bctags_pool = <?php echo json_encode($colortags); ?>;
 <?php
@@ -1422,7 +1420,6 @@ function doAlterBooking(bid, roomid, landrid) {
 			idroom: landrid,
 			fromdate: nowdatefrom,
 			todate: nowdateto,
-			e4j_debug: debug_mode
 		},
 		(res) => {
 			if (res.indexOf('e4j.error') >= 0 ) {

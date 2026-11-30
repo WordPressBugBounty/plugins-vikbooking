@@ -1,5 +1,18 @@
 # Changelog
 
+## 1.8.23
+
+*Release date - 30 November 2026*
+
+- Alternative room parties allocation logic refactoring.
+- Task Manager filter by multiple tag IDs.
+- Cancel manually processed (OTA) reservation alteration requests.
+- Multiple improvements to cron jobs pulling intervals.
+- Unified pre-check-in timing restrictions.
+- PHP Session is no longer started at "init".
+- Multiple security improvements (including CSRF/XSS prevention).
+- Various new hardening techniques adopted.
+
 ## 1.8.22
 
 *Release date - 12 November 2026*

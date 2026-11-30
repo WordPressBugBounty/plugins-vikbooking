@@ -21,18 +21,36 @@ class VikBookingViewEdittmplfile extends JViewVikBooking
 		
 		$fpath = VikRequest::getString('path', '', 'request', VIKREQUEST_ALLOWRAW);
 		$pdebug = VikRequest::getInt('e4j_debug', '', 'request');
-		$exists = is_file($fpath);
-		if (!$exists) {
-			$fpath = urldecode($fpath);
+
+		// support URL-encoded paths
+		$fpath = realpath(is_file($fpath) ? $fpath : urldecode($fpath));
+		$fpath = $fpath && is_file($fpath) ? $fpath : '';
+
+		// list of allowed (base) paths matching the requested path
+		$allowedPaths = [
+			VBO_ADMIN_PATH,
+			VBO_SITE_PATH,
+			VCM_ADMIN_PATH,
+			VCM_SITE_PATH,
+		];
+		$matchingPath = array_filter($allowedPaths, function($basePath) use ($fpath) {
+			return strpos($fpath, $basePath) === 0;
+		});
+		if (!$matchingPath) {
+			// disallow editing third-party plugin files
+			VBOHttpDocument::getInstance()->close(200, 'Editing third-party plugin files is forbidden.');
 		}
-		if (!is_file($fpath) && $pdebug > 0) {
-			//VBO 1.10
+
+		if ($fpath && !is_file($fpath) && $pdebug > 0) {
+			// create an empty file, if requested
 			touch($fpath);
-		} elseif (strpos(basename($fpath), 'config') !== false) {
-			// security patch for VBO 1.10
+		} elseif ($fpath && strpos(basename($fpath), 'config') !== false) {
+			// file names should not contain reserved wordings
 			$fpath = '';
 		}
-		$fpath = is_file($fpath) ? $fpath : '';
+
+		// final integrity check
+		$fpath = $fpath && is_file($fpath) ? $fpath : '';
 		
 		$this->fpath = $fpath;
 		

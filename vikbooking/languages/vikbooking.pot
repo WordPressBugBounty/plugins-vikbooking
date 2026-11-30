@@ -2,14 +2,14 @@
 # This file is distributed under the GPL2.
 msgid ""
 msgstr ""
-"Project-Id-Version: VikBooking 1.8.21\n"
+"Project-Id-Version: VikBooking 1.8.23\n"
 "Report-Msgid-Bugs-To: https://wordpress.org/support/plugin/VikBooking\n"
 "Last-Translator: FULL NAME <EMAIL@ADDRESS>\n"
 "Language-Team: LANGUAGE <LL@li.org>\n"
 "MIME-Version: 1.0\n"
 "Content-Type: text/plain; charset=UTF-8\n"
 "Content-Transfer-Encoding: 8bit\n"
-"POT-Creation-Date: 2026-11-11T10:41:37+00:00\n"
+"POT-Creation-Date: 2026-11-30T14:25:31+00:00\n"
 "PO-Revision-Date: YEAR-MO-DA HO:MI+ZONE\n"
 "X-Generator: WP-CLI 2.12.0\n"
 "X-Domain: vikbooking\n"
@@ -11713,6 +11713,19 @@ msgstr ""
 
 #: libraries/language/admin.php:8805
 msgid "Choose how many days after check-out guests can access their booking details through the public link."
+msgstr ""
+
+#: libraries/language/admin.php:8808
+msgid "Did you already accept or decline this request directly through the OTA?"
+msgstr ""
+
+#: libraries/language/admin.php:8811
+msgid "Remove request"
+msgstr ""
+
+#: libraries/language/admin.php:8814
+#: libraries/language/site.php:2610
+msgid "No changes to stay details detected."
 msgstr ""
 
 #: libraries/language/adminsys.php:45

@@ -120,6 +120,42 @@ class VBOModelAlterationrequest extends VBOMvcModel
     }
 
     /**
+     * Removes a given reservation alteration request record.
+     * 
+     * @param   VBOBookingRegistry  $registry   Current booking registry.
+     * @param   object              $item       Existing reservation alteration record (item).
+     * @param   ?array              $options    Optional associative list of operation options.
+     * 
+     * @return  true
+     * 
+     * @throws  Exception
+     */
+    public function removeAlterationRecord(VBOBookingRegistry $registry, object $item, ?array $options = null)
+    {
+        // remove internal alteration request record
+        $result = $this->delete($item->id);
+
+        if (!$result) {
+            throw new Exception('Could not remove reservation alteration request record.', 500);
+        }
+
+        // get who executed the operation
+        $user = JFactory::getUser();
+        $author = ($options['author'] ?? null) ?: $user->name;
+
+        // save booking history event
+        VikBooking::getBookingHistoryInstance($registry->getID())
+            ->setBookingData($registry->getData(), $registry->getRooms())
+            ->setExtraData([
+                'status' => 'removed',
+                'by'     => 'host',
+            ])
+            ->store('AU', sprintf('REMOVED %s', $author ? "({$author})" : '(---)'));
+
+        return true;
+    }
+
+    /**
      * Runs before saving the given data.
      * 
      * @param   array    &$data  A reference to the data to save.

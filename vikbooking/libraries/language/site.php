@@ -2606,6 +2606,9 @@ class VikBookingLanguageSite implements JLanguageHandler
 			case 'VBO_BOOKING_LINK_EXPIRED':
 				$result = __('Your booking link has expired.', 'vikbooking');
 				break;
+			case 'VBO_MODBOOKING_NO_CHANGES':
+				$result = __('No changes to stay details detected.', 'vikbooking');
+				break;
 		}
 
 		return $result;

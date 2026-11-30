@@ -3,7 +3,7 @@ Contributors: e4jvikwp
 Tags: hotel booking, booking engine, channel manager, hotel, reservations
 Requires at least: 4.7
 Tested up to: 7.1
-Stable tag: 1.8.22
+Stable tag: 1.8.23
 Requires PHP: 7.4.0
 License: GPLv2 or later
 License URI: https://www.gnu.org/licenses/gpl-2.0.html
@@ -113,6 +113,10 @@ Yes, of course. You are free to install Vik Booking on your website with your ow
 
 Vik Booking is the Booking Engine and PMS plugin, it can work alone on any existing website. However, if you are looking to establish real-time API connections with OTAs like Booking.com, Airbnb, Expedia, Google Hotel Ads etc.. then you need to use our full solution, which is composed of a one-time fee to purchase the Pro version of Vik Booking as well as the plugin Vik Channel Manager. The only recurring cost, just like any existing (and real) Channel Manager software, is the one to keep the connection active with the various channels. This is the subscription for our certified and award-winning Channel Manager service called "E4jConnect". Please notice that all these services are entirely provided by our company, it's one single company with no third party connections. We are the software developer company as well as the Channel Manager provider. This makes a big difference.
 
+= Where do I report security bugs found in this plugin? =
+
+Please report security bugs found in the source code of the undefined plugin through the [Patchstack Vulnerability Disclosure Program](https://patchstack.com/database/vdp/6c6cf741-94c7-42dc-86f9-8a78d07789c1). The Patchstack team will assist you with verification, CVE assignment, and notify the developers of this plugin.
+
 == Screenshots ==
 
 1. Bookings List: reservations from your website and any other channel.
@@ -130,6 +134,18 @@ Vik Booking is the Booking Engine and PMS plugin, it can work alone on any exist
 13. Browser (web push) notifications will turn your device into a real-time updated system.
 
 == Changelog ==
+
+= 1.8.23 =
+*Release date - 30 November 2026*
+
+* Alternative room parties allocation logic refactoring.
+* Task Manager filter by multiple tag IDs.
+* Cancel manually processed (OTA) reservation alteration requests.
+* Multiple improvements to cron jobs pulling intervals.
+* Unified pre-check-in timing restrictions.
+* PHP Session is no longer started at "init".
+* Multiple security improvements (including CSRF/XSS prevention).
+* Various new hardening techniques adopted.
 
 = 1.8.22 =
 *Release date - 12 November 2026*
@@ -209,12 +225,6 @@ Vik Booking is the Booking Engine and PMS plugin, it can work alone on any exist
 * Automatic checked-in registration for first-access detection in Door Access Control.
 * Introducing Events Observer for platform dispatcher.
 * Dropped support for SVG files in Chat Mediator to improve security.
-* Multiple low-severity security fixes for CSRF and XSS prevention.
-
-= 1.8.14 =
-*Release date - 16 July 2026*
-
-* Minor task manager improvements for OTA booking alterations.
 * Multiple low-severity security fixes for CSRF and XSS prevention.
 
 = Earlier versions =

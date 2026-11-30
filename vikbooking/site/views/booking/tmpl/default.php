@@ -421,6 +421,21 @@ if ($ord['status'] == 'confirmed') {
 			$precheckin_lim_ts = strtotime("+{$precheckin_mind} days 00:00:00");
 			$precheckin = ($precheckin_lim_ts <= $ord['checkin'] || ($precheckin_mind === 1 && time() <= $ord['checkin']));
 		}
+		if (
+			$precheckin_mind === 0 &&
+			date('Y-m-d', $ord['ts']) === date('Y-m-d', $ord['checkin']) &&
+			date('Y-m-d') === date('Y-m-d', strtotime('+1 day', $ord['checkin'])) &&
+			time() < $ord['checkout']
+		) {
+			/**
+			 * Default offset value will allow to access the pre-checkin page also on the day
+			 * after the check-in only in case of same-day reservation (last-minute), always
+			 * before the check-out datetime.
+			 * 
+			 * @since 	1.18.23 (J) - 1.8.23 (WP)
+			 */
+			$precheckin = true;
+		}
 	}
 
 	/**
@@ -462,11 +477,13 @@ if ($ord['status'] == 'confirmed') {
 			if ($precheckin) {
 				$start_itemid = VikBooking::findProperItemIdType(['booking', 'vikbooking']);
 				$precheckin_link = JRoute::rewrite('index.php?option=com_vikbooking&view=precheckin&sid='.(!empty($ord['idorderota']) && !empty($ord['channel']) ? $ord['idorderota'] : $ord['sid']).'&ts='.$ord['ts'].(!empty($pitemid) ? '&Itemid='.$pitemid : (!empty($start_itemid) ? '&Itemid='.$start_itemid : '')));
+				$hasPreCheckedIn = $registry && $registry->hasPreCheckedIn();
+				$precheckinIcn = $hasPreCheckedIn ? 'check' : 'users';
 				?>
 				<div class="vbo-booking-mod-container">
 					<div class="vbo-booking-mod-inner">
 						<div class="vbo-booking-mod-cmd vbo-booking-precheckin-cmd">
-							<a href="<?php echo $precheckin_link; ?>"><?php VikBookingIcons::e('users'); ?> <?php echo JText::translate('VBOPRECHECKIN'); ?></a>
+							<a href="<?php echo $precheckin_link; ?>"><?php VikBookingIcons::e($precheckinIcn); ?> <?php echo JText::translate('VBOPRECHECKIN'); ?></a>
 						</div>
 					</div>
 				</div>

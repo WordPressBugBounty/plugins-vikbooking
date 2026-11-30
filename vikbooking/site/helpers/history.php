@@ -1266,8 +1266,8 @@ class VboBookingHistory
 		}
 
 		if (!$data_changed) {
-			// no changes detected
-			return '';
+			// no changes detected, return a generic "no stay changes detected" message
+			return JText::translate('VBO_MODBOOKING_NO_CHANGES');
 		}
 
 		// obtain the translations for what has changed

@@ -4125,6 +4125,7 @@ foreach ($vbo_modals_html as $modalhtml) {
 		} elseif ($isAlterationReqCancelled) {
 			$alterationStatusCls = 'badge-danger';
 		}
+		$alterationLastDt = ($this->alterationRequest->updated_on ?? null) ?: $this->alterationRequest->created_on;
 		?>
 		<div class="vbo-resalterrq-header vbo-flex vbo-justify-between vbo-valign-center">
 			<div class="vbo-resalterrq-recap vbo-flex vbo-valign-center">
@@ -4144,7 +4145,7 @@ foreach ($vbo_modals_html as $modalhtml) {
 			?>
 				<div>
 					<strong><?php echo ltrim($this->customer['first_name'] . ' ' . $this->customer['last_name']); ?></strong>
-					<small> &middot; <span><?php echo JHtml::fetch('date', ($this->alterationRequest->updated_on ?? null ?: $this->alterationRequest->created_on), 'D, d M Y H:i:s'); ?></span></small>
+					<small> &middot; <span><?php echo JHtml::fetch('date', $alterationLastDt, 'D, d M Y H:i:s'); ?></span></small>
 				</div>
 			</div>
 			<div class="vbo-resalterrq-res-id vbo-flex vbo-valign-center">
@@ -4376,6 +4377,19 @@ foreach ($vbo_modals_html as $modalhtml) {
 
 		</div>
 		<?php
+		if ($isAlterationReqPending && (time() - strtotime(JHtml::fetch('date', $alterationLastDt, 'Y-m-d H:i:s'))) > (86400 / 2)) {
+			// after 12 hours from the alteration last update date, we allow to manually cancel it
+			?>
+		<p class="vbo-resalterrq-manual-cancel">
+			<span><?php echo JText::translate('VBO_ALTERATION_RQ_OTA_PROCESS_CANC'); ?></span>
+			<a
+				href="<?php echo VBOFactory::getPlatform()->getUri()->addCSRF('index.php?option=com_vikbooking&task=bookings.cancel_reservation_alteration_request&bid=' . $row['id'] . '&alteration_id=' . $this->alterationRequest->id); ?>"
+				class="btn btn-small btn-warning"
+				onclick='return confirm(<?php echo json_encode(JText::translate('VBO_WANT_PROCEED')); ?>);'
+			><?php VikBookingIcons::e('trash'); ?> <?php echo JText::translate('VBO_REMOVE_REQUEST'); ?></a>
+		</p>
+			<?php
+		}
 	}
 	?>
 	</div>

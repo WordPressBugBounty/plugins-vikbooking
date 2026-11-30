@@ -686,6 +686,24 @@ class TACVBO
 			}
 		}
 
+		/**
+		 * Compute the SEF version of the booking URL for each room-type.
+		 * 
+		 * @since 	1.18.23 (J) - 1.8.23 (WP)
+		 */
+		foreach ($arr_rates as $r => $rates) {
+			$roomUrlBase = "index.php?option=com_vikbooking&task=search&roomid={$r}";
+			if (VBOPlatformDetection::isWordPress()) {
+				$itemid = (string) JModel::getInstance('vikbooking', 'shortcodes', 'admin')->best(['vikbooking', 'roomslist', 'roomdetails']);
+				$roomSefUrl = JRoute::rewrite($roomUrlBase . "&Itemid={$itemid}", false);
+			} else {
+				$roomSefUrl = VikBooking::externalroute($roomUrlBase, false);
+			}
+			foreach ($rates as $k => $rate) {
+				$arr_rates[$r][$k]['sef_url'] = $roomSefUrl;
+			}
+		}
+
 		if (self::$getArray) {
 			return $arr_rates;
 		}

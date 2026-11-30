@@ -22913,6 +22913,12 @@ div[id^="vbo-widget-reminders"] .vbo-reportwidget-filters .vbo-reportwidget-filt
 	font-size: 16px;
 	font-weight: 600;
 }
+.vbo-resalterrq-manual-cancel {
+	margin: 20px 0;
+	display: inline-flex;
+	gap: 10px;
+	align-items: center;
+}
 /* End - Reservation Alteration Request */
 
 /* @end styles */
